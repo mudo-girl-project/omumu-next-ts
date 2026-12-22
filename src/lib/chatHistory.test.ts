@@ -161,7 +161,54 @@ describe("parseRecommendationCards", () => {
     ]);
 
     expect(parseChatHistory(stored)).toEqual([
-      { id: "1", content: "글", isUser: false, createdAt: 1 },
+      { id: "1", content: "글", isUser: false, createdAt: 1, reply: "답" },
     ]);
+  });
+});
+
+describe("previews added to an old answer", () => {
+  it("survive a reload even though the answer has no reply field", async () => {
+    const { parseChatHistory, serializeChatHistory } =
+      await import("./chatHistory");
+    const recommendations = [
+      {
+        title: "편",
+        reason: "",
+        members: [],
+        searchUrl: "https://www.youtube.com/results?search_query=a",
+        video: null,
+      },
+    ];
+    const stored = serializeChatHistory([
+      { id: "1", content: "질문", isUser: true, createdAt: 1 },
+      { id: "2", content: "답", isUser: false, createdAt: 2, recommendations },
+    ]);
+
+    expect(parseChatHistory(stored)?.[1].recommendations).toEqual(
+      recommendations
+    );
+  });
+});
+
+describe("extractSearchLinks", () => {
+  it("pulls up to three youtube search queries out of an old answer", async () => {
+    const { extractSearchLinks } = await import("./chatHistory");
+    const link = (query: string) =>
+      `[▶ 유튜브에서 찾아보기](https://www.youtube.com/results?search_query=${query})`;
+    const markdown = [
+      link(encodeURIComponent("무한도전 여드름 브레이크")),
+      link("a+b"),
+      "[다른 곳](https://example.com/results?search_query=x)",
+      link("%E0%A4%A"),
+      link("c"),
+      link("d"),
+    ].join("\n");
+
+    expect(extractSearchLinks(markdown).map((item) => item.query)).toEqual([
+      "무한도전 여드름 브레이크",
+      "a b",
+      "c",
+    ]);
+    expect(extractSearchLinks("링크 없는 글")).toEqual([]);
   });
 });

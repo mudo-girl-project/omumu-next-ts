@@ -77,6 +77,7 @@ omumu-next-ts/
 │   ├── app/
 │   │   ├── about/page.tsx       # 소개 페이지
 │   │   ├── api/chat/route.ts    # 채팅 API (입력 검증 후 Gemini 호출)
+│   │   ├── api/videos/route.ts  # 예전 답변의 영상 미리보기 찾기
 │   │   ├── globals.css          # 색상·폰트
 │   │   ├── layout.tsx           # 루트 레이아웃
 │   │   └── page.tsx             # 메인 페이지

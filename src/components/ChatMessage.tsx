@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import VideoCard from "./VideoCard";
-import type { RecommendationCard } from "@/lib/chatHistory";
+import {
+  extractSearchLinks,
+  type RecommendationCard,
+  type Video,
+} from "@/lib/chatHistory";
 
 const timeFormatter = new Intl.DateTimeFormat("ko-KR", {
   hour: "2-digit",
@@ -44,6 +48,8 @@ interface ChatMessageProps {
   message: string;
   createdAt?: number;
   recommendations?: RecommendationCard[];
+  /** 영상 정보 없이 저장된 예전 답변이 화면에 들어와 영상을 찾았을 때 불린다. */
+  onPreviews?: (cards: RecommendationCard[]) => void;
 }
 
 /** 답변: 글 말풍선 아래에, 찾은 영상의 링크 미리보기가 붙는다. */
@@ -51,12 +57,70 @@ export default function ChatMessage({
   message,
   createdAt,
   recommendations,
+  onPreviews,
 }: ChatMessageProps) {
   const [copyStatus, setCopyStatus] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  // 부모가 매번 새 함수를 넘겨도 관찰을 다시 걸지 않는다.
+  const onPreviewsRef = useRef(onPreviews);
+
+  useEffect(() => {
+    onPreviewsRef.current = onPreviews;
+  });
+
+  useEffect(() => {
+    // 영상 정보가 이미 저장된 답변(없음 포함)은 다시 찾지 않는다.
+    const links = recommendations ? [] : extractSearchLinks(message);
+    const root = rootRef.current;
+
+    if (!links.length || !root || !("IntersectionObserver" in window)) {
+      return;
+    }
+
+    // 화면에 들어온 답변만, 한 번만 찾는다. 검색 한 번이 하루 한도의 1%다.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        return;
+      }
+
+      observer.disconnect();
+      fetch("/api/videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queries: links.map((link) => link.query) }),
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { videos?: (Video | null)[] } | null) => {
+          const videos = data?.videos;
+
+          // 하나도 못 찾았으면 저장하지 않는다: 한도 초과 같은 일시적 실패가 굳지 않게 한다.
+          if (!Array.isArray(videos) || !videos.some(Boolean)) {
+            return;
+          }
+
+          onPreviewsRef.current?.(
+            links.map((link, index) => ({
+              title: link.title || link.query,
+              reason: "",
+              members: [],
+              searchUrl: link.searchUrl,
+              video: videos[index] ?? null,
+            }))
+          );
+        })
+        .catch(() => {
+          // 미리보기는 덤이다. 실패해도 글의 링크는 그대로 쓸 수 있다.
+        });
+    });
+
+    observer.observe(root);
+
+    return () => observer.disconnect();
+  }, [message, recommendations]);
   const previews = recommendations?.filter((card) => card.video) ?? [];
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div ref={rootRef} className="flex flex-col items-start gap-2">
       <div className="bg-paper-light text-ink max-w-full rounded-xl px-4 py-3 text-base leading-relaxed break-words sm:max-w-[85%]">
         <ReactMarkdown
           remarkPlugins={[remarkBreaks]}

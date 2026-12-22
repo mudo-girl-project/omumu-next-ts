@@ -59,6 +59,28 @@ export function parseRecommendationCards(
   return valid ? (value as RecommendationCard[]) : null;
 }
 
+/** 영상 정보 없이 저장된 예전 답변에서 유튜브 검색 링크를 꺼낸다 (많아야 3개). */
+export function extractSearchLinks(
+  markdown: string
+): { title: string; searchUrl: string; query: string }[] {
+  const links = markdown.matchAll(
+    /\[([^\]]*)\]\((https:\/\/www\.youtube\.com\/results\?search_query=([^)\s&]+))\)/g
+  );
+
+  return [...links]
+    .flatMap(([, title, searchUrl, encoded]) => {
+      try {
+        // 검색 주소는 공백을 + 로 적기도 한다.
+        const query = decodeURIComponent(encoded.replace(/\+/g, " ")).trim();
+
+        return query ? [{ title, searchUrl, query: query.slice(0, 100) }] : [];
+      } catch {
+        return [];
+      }
+    })
+    .slice(0, 3);
+}
+
 export function limitChatHistory(
   messages: ChatHistoryMessage[]
 ): ChatHistoryMessage[] {
@@ -105,11 +127,9 @@ export function parseChatHistory(
           content: message.content,
           isUser: message.isUser,
           createdAt: message.createdAt,
-          ...(recommendations &&
-            isString(message.reply) && {
-              reply: message.reply,
-              recommendations,
-            }),
+          // 예전 답변에 나중에 붙인 미리보기는 reply 없이 저장된다.
+          ...(isString(message.reply) && { reply: message.reply }),
+          ...(recommendations && { recommendations }),
         };
       })
     );

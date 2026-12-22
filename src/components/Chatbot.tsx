@@ -125,6 +125,7 @@ export default function Chatbot() {
   const lastTurnRef = useRef<HTMLElement>(null);
   // 저장된 대화를 복원할 때는 애니메이션 없이 마지막 대화로 바로 간다.
   const instantScroll = useRef(false);
+  const lastIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     try {
@@ -148,6 +149,10 @@ export default function Chatbot() {
 
     // 복원 전의 빈 상태에서는 아무것도 하지 않는다 (복원 표시를 지우면 안 된다).
     if (!last) return;
+
+    // 예전 답변에 미리보기가 붙는 것처럼 대화 끝이 그대로인 변경에는 움직이지 않는다.
+    if (last.id === lastIdRef.current) return;
+    lastIdRef.current = last.id;
 
     const turn = lastTurnRef.current;
     const top = turn?.getBoundingClientRect().top ?? 0;
@@ -292,6 +297,15 @@ export default function Chatbot() {
                     message={answer.content}
                     createdAt={answer.createdAt}
                     recommendations={answer.recommendations}
+                    onPreviews={(cards) =>
+                      setMessages((prev) =>
+                        prev.map((item) =>
+                          item.id === answer.id
+                            ? { ...item, recommendations: cards }
+                            : item
+                        )
+                      )
+                    }
                   />
                 ) : isLast && isLoading ? (
                   <Skeleton />
