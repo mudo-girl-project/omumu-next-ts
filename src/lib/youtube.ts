@@ -72,7 +72,13 @@ export async function findVideos(queries: string[]): Promise<(Video | null)[]> {
 
   try {
     const ids = await Promise.all(
-      queries.map((query) => searchVideoId(query, key).catch(() => null))
+      queries.map((query) =>
+        searchVideoId(query, key).catch((error) => {
+          // 키 오류나 한도 초과(403)를 알 수 있게 남긴다.
+          console.error("YouTube 검색 오류:", error);
+          return null;
+        })
+      )
     );
     const found = [...new Set(ids.filter((id): id is string => id !== null))];
 
@@ -101,7 +107,15 @@ export async function findVideos(queries: string[]): Promise<(Video | null)[]> {
       }
     }
 
-    return ids.map((id) => (id && byId.get(id)) || null);
+    return ids.map((id, index) => {
+      const video = id ? byId.get(id) : undefined;
+
+      // 삭제·비공개된 영상은 다음 요청에서 다시 찾도록 캐시에서 지운다.
+      if (id && !video) cache.delete(queries[index]);
+
+      // 두 검색어가 같은 영상을 찾으면 같은 카드가 두 장 나오므로 처음 것만 쓴다.
+      return (ids.indexOf(id) === index && video) || null;
+    });
   } catch (error) {
     console.error("YouTube 오류:", error);
     return queries.map(() => null);

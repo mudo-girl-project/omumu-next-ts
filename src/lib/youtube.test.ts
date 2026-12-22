@@ -69,6 +69,31 @@ describe("findVideos", () => {
     ]);
   });
 
+  it("shows a video once when two queries find the same one", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test-key");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) =>
+        Response.json({
+          items: String(input).includes("/search")
+            ? [{ id: { videoId: "sameVideo01" } }]
+            : [
+                {
+                  id: "sameVideo01",
+                  snippet: { title: "제목", channelTitle: "채널" },
+                  contentDetails: { duration: "PT5M" },
+                },
+              ],
+        })
+      )
+    );
+
+    const [first, second] = await findVideos(["같은 편 1", "같은 편 2"]);
+
+    expect(first?.id).toBe("sameVideo01");
+    expect(second).toBeNull();
+  });
+
   it("gives nulls instead of throwing when YouTube fails", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-key");
     vi.spyOn(console, "error").mockImplementation(() => {});

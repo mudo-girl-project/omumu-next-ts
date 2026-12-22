@@ -133,6 +133,21 @@ describe("parseRecommendationCards", () => {
     expect(parseRecommendationCards([bad])).toBeNull();
   });
 
+  it("keeps valid cards through a save and reload", () => {
+    const message = {
+      id: "1",
+      content: "글",
+      isUser: false,
+      createdAt: 1,
+      reply: "답",
+      recommendations: [card],
+    };
+
+    expect(parseChatHistory(serializeChatHistory([message]))).toEqual([
+      message,
+    ]);
+  });
+
   it("drops invalid cards from stored history but keeps the text", () => {
     const stored = JSON.stringify([
       {

@@ -22,6 +22,8 @@ export default function VideoCard({ card, index }: VideoCardProps) {
               title={video.title}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
+              // 사라진 재생 버튼 대신 플레이어가 키보드 포커스를 받는다.
+              ref={(frame) => frame?.focus()}
               className="absolute inset-0 h-full w-full"
             />
           ) : (
@@ -29,7 +31,7 @@ export default function VideoCard({ card, index }: VideoCardProps) {
               type="button"
               onClick={() => setPlaying(true)}
               aria-label={`${card.title} 재생`}
-              className="group focus-visible:ring-accent absolute inset-0 focus-visible:ring-4 focus-visible:outline-none focus-visible:ring-inset"
+              className="group absolute inset-0 focus-visible:outline-none"
             >
               {/* 썸네일은 유튜브가 직접 준다. next/image 를 거치면 이미지 최적화 한도만 쓴다. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -49,6 +51,8 @@ export default function VideoCard({ card, index }: VideoCardProps) {
                   <path d="M8 5v14l11-7z" />
                 </svg>
               </span>
+              {/* 포커스 표시는 썸네일 위에 그린다: 버튼 자신의 안쪽 링은 이미지에 가린다. */}
+              <span className="ring-accent pointer-events-none absolute inset-0 ring-inset group-focus-visible:ring-4" />
               {video.duration && (
                 <span className="bg-ink-dark text-paper-light absolute right-2 bottom-2 rounded px-1.5 py-0.5 text-xs font-medium">
                   {video.duration}
