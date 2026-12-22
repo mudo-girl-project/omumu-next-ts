@@ -243,9 +243,12 @@ export default function Chatbot() {
     setStatus("");
     // 지우기 버튼이 사라지므로 첫 화면 맨 위와 입력창으로 돌려보낸다.
     window.scrollTo(0, 0);
-    document
-      .querySelector<HTMLTextAreaElement>("form textarea")
-      ?.focus({ preventScroll: true });
+    // 터치 기기에서는 키보드가 올라와 첫 화면을 가리므로 포커스를 옮기지 않는다.
+    if (window.matchMedia?.("(pointer: fine)").matches) {
+      document
+        .querySelector<HTMLTextAreaElement>("form textarea")
+        ?.focus({ preventScroll: true });
+    }
 
     try {
       window.localStorage.removeItem(CHAT_HISTORY_KEY);
