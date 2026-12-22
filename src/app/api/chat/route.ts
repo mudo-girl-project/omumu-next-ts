@@ -1,5 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVideoRecommendation } from "@/lib/gemini";
+import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
+
+const MAX_HISTORY_TURNS = 10;
+const MAX_HISTORY_CHARS = 2000;
+
+/** 이전 대화를 검증한다. 없으면 빈 배열, 모양이 틀리면 null. */
+function parseHistory(value: unknown): ChatTurn[] | null {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (turn) =>
+        typeof turn === "object" &&
+        turn !== null &&
+        typeof turn.isUser === "boolean" &&
+        typeof turn.content === "string"
+    )
+  ) {
+    return null;
+  }
+
+  const turns = value.slice(-MAX_HISTORY_TURNS).map((turn) => ({
+    isUser: turn.isUser as boolean,
+    content: (turn.content as string).slice(0, MAX_HISTORY_CHARS),
+  }));
+  // Gemini 대화는 사용자 차례로 시작해야 한다.
+  const firstUser = turns.findIndex((turn) => turn.isUser);
+
+  return firstUser === -1 ? [] : turns.slice(firstUser);
+}
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -34,6 +66,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const history = parseHistory((body as { history?: unknown }).history);
+
+  if (!history) {
+    return NextResponse.json(
+      { error: "대화 기록 형식이 올바르지 않습니다." },
+      { status: 400 }
+    );
+  }
+
   if (!process.env.GEMINI_API_KEY) {
     return NextResponse.json(
       { error: "서비스 설정 오류입니다." },
@@ -42,7 +83,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const recommendation = await getVideoRecommendation(normalizedMessage);
+    const recommendation = await getVideoRecommendation(
+      normalizedMessage,
+      history
+    );
 
     return NextResponse.json({ response: recommendation });
   } catch (error) {

@@ -133,7 +133,12 @@ export default function ChatMessage({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brown hover:text-brown-dark focus-visible:ring-brown rounded underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    className={
+                      // 서버가 만든 유튜브 검색 링크는 누르기 쉬운 버튼으로 보여준다.
+                      href?.startsWith("https://www.youtube.com/results")
+                        ? "bg-brown text-ivory-light hover:bg-brown-dark focus-visible:ring-brown my-1 inline-flex min-h-11 items-center rounded-full px-4 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                        : "text-brown hover:text-brown-dark focus-visible:ring-brown rounded underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    }
                   >
                     {children}
                     <span className="sr-only"> (새 창에서 열림)</span>
