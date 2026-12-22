@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import ChatMessage from "./ChatMessage";
+import ChatMessage, { MessageTime } from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import ChatWelcome from "./ChatWelcome";
 import PopularVideos from "./PopularVideos";
@@ -100,26 +100,17 @@ export function toTurns(messages: ChatHistoryMessage[]): Turn[] {
 
 function Skeleton() {
   return (
-    <div>
-      <p className="text-ink mb-4 text-base">볼 만한 편을 고르고 있어요</p>
-      <div
-        aria-hidden="true"
-        className="grid animate-pulse gap-4 motion-reduce:animate-none sm:grid-cols-2"
-      >
-        {[0, 1].map((key) => (
-          <div
+    <div className="bg-paper-light text-ink-light flex items-center gap-3 self-start rounded-xl px-4 py-3 text-base">
+      볼 만한 편을 고르고 있어요
+      <span aria-hidden="true" className="flex gap-1">
+        {[0, 1, 2].map((key) => (
+          <span
             key={key}
-            className="border-paper-dark overflow-hidden rounded-xl border-2"
-          >
-            <div className="bg-paper-dark aspect-video" />
-            <div className="space-y-2 p-4">
-              <div className="bg-paper-dark h-5 w-2/3 rounded" />
-              <div className="bg-paper-dark h-3 w-full rounded" />
-              <div className="bg-paper-dark h-3 w-4/5 rounded" />
-            </div>
-          </div>
+            className="bg-ink-light h-1.5 w-1.5 animate-pulse rounded-full motion-reduce:animate-none"
+            style={{ animationDelay: `${key * 200}ms` }}
+          />
         ))}
-      </div>
+      </span>
     </div>
   );
 }
@@ -158,18 +149,16 @@ export default function Chatbot() {
     // 복원 전의 빈 상태에서는 아무것도 하지 않는다 (복원 표시를 지우면 안 된다).
     if (!last) return;
 
-    // 내가 방금 한 말(또는 복원한 마지막 대화)을 화면 위쪽에 둔다. 답이 도착할 때는 움직이지 않는다.
-    if (last.isUser || instantScroll.current) {
-      lastTurnRef.current?.scrollIntoView({
-        behavior: getScrollBehavior(
-          instantScroll.current ||
-            Boolean(
-              window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-            )
-        ),
-        block: "start",
-      });
-    }
+    // 마지막 대화의 내 말을 화면 위쪽에 둔다. 답이 도착해 길어져도 질문과 답의 시작이 함께 보인다.
+    lastTurnRef.current?.scrollIntoView({
+      behavior: getScrollBehavior(
+        instantScroll.current ||
+          Boolean(
+            window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+          )
+      ),
+      block: "start",
+    });
 
     instantScroll.current = false;
   }, [messages]);
@@ -279,15 +268,17 @@ export default function Chatbot() {
                 ref={isLast ? lastTurnRef : undefined}
                 className="flex flex-col gap-4 pt-8"
               >
-                <p className="sticker bg-accent text-on-accent max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-bold break-words whitespace-pre-wrap">
-                  <span className="sr-only">내 질문: </span>
-                  {question.content}
-                </p>
+                <div className="flex max-w-[85%] flex-col items-end gap-2 self-end">
+                  <p className="bg-accent text-on-accent rounded-xl px-4 py-3 text-base leading-relaxed font-bold break-words whitespace-pre-wrap">
+                    <span className="sr-only">내 질문: </span>
+                    {question.content}
+                  </p>
+                  <MessageTime createdAt={question.createdAt} />
+                </div>
                 {answer ? (
                   <ChatMessage
                     message={answer.content}
                     createdAt={answer.createdAt}
-                    reply={answer.reply}
                     recommendations={answer.recommendations}
                   />
                 ) : isLast && isLoading ? (
@@ -295,23 +286,23 @@ export default function Chatbot() {
                 ) : isLast && failedMessage ? (
                   <div
                     role="alert"
-                    className="border-ink-light bg-paper-light flex max-w-lg items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-sm"
+                    className="bg-paper-light text-ink flex items-center gap-3 self-start rounded-xl py-2 pr-2 pl-4 text-base"
                   >
-                    <p>추천을 불러오지 못했어요.</p>
+                    <p>추천을 불러오지 못했어요</p>
                     <button
                       type="button"
                       // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.
                       onClick={() =>
                         void requestReply(failedMessage, messages.slice(0, -1))
                       }
-                      className="bg-accent text-on-accent hover:bg-accent-light focus-visible:ring-ink min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:ring-2 focus-visible:outline-none"
+                      className="sticker bg-accent text-on-accent h-11 shrink-0 rounded-full px-4 font-bold"
                     >
                       다시 시도
                     </button>
                   </div>
                 ) : (
-                  <p className="text-ink-light text-sm">
-                    답을 받지 못한 질문이에요.
+                  <p className="bg-paper-light text-ink-light self-start rounded-xl px-4 py-3 text-base">
+                    답을 받지 못한 질문이에요
                   </p>
                 )}
               </article>
@@ -327,19 +318,30 @@ export default function Chatbot() {
 
       {/* 대화가 길어져도 입력창은 화면 아래에 붙어 있다. */}
       <div className="bg-paper border-paper-dark sticky bottom-0 z-10 border-t">
-        <div className="mx-auto w-full max-w-3xl px-4 pt-1 pb-3 sm:px-6">
-          <div className="flex min-h-9 justify-end">
-            {turns.length > 0 && (
-              <button
-                type="button"
-                onClick={handleClear}
-                disabled={isLoading}
-                className="text-ink-light hover:text-ink-dark focus-visible:ring-ink min-h-9 rounded px-2 text-xs underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+        <div className="mx-auto flex w-full max-w-3xl items-start gap-2 px-4 py-3 sm:px-6">
+          {turns.length > 0 && (
+            <button
+              type="button"
+              aria-label="대화 지우기"
+              title="대화 지우기"
+              onClick={handleClear}
+              disabled={isLoading}
+              className="icon-btn"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
               >
-                대화 지우기
-              </button>
-            )}
-          </div>
+                <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+              </svg>
+            </button>
+          )}
           <ChatInput onSend={handleSend} submitting={isLoading} />
         </div>
       </div>

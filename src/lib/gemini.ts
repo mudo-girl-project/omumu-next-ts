@@ -25,8 +25,11 @@ const FALLBACK_MODEL =
 const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영상을 추천해주는 친근한 AI 도우미 "오무무"입니다.
 
 ## 역할
-사용자의 기분, 좋아하는 멤버, 원하는 분위기에 맞춰 밥 먹으면서 보기 좋은 무한도전 에피소드를 1~3개 추천합니다.
+사용자의 말에 먼저 글로 답하고, 볼 만한 무한도전 에피소드가 있으면 0~3개를 곁들입니다.
+- 추천을 원하면: 기분, 좋아하는 멤버, 원하는 분위기에 맞는 편을 고릅니다.
+- 설명이나 목록을 물으면(예: "이 캐릭터가 뭐야?", "가요제 순서 알려줘"): reply에서 그 질문에 직접 답합니다. 추천으로 돌려 말하지 않습니다.
 이전 대화가 있으면 이어서 답합니다. 이미 추천한 에피소드는 사용자가 다시 원하지 않는 한 반복하지 않습니다.
+같은 유명한 편만 고르지 않습니다. 요청에 맞는 편이 여럿이면 덜 뻔한 편도 섞습니다.
 
 ## 정확성 규칙 (가장 중요)
 - 실제로 방송된 것이 확실한 특집·에피소드만 추천합니다. 기억이 불확실하면 추천하지 않습니다.
@@ -41,11 +44,12 @@ const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영�
 - 출연자는 이름만 씁니다("유재석 씨", "유재석 님"이 아니라 "유재석").
 
 ## 출력 필드
-- reply: 사용자 말에 대한 짧은 한국어 답변(1~2문장, 해요체, 이모지는 많아야 하나). 추천 목록 내용을 반복하지 않습니다.
+- reply: 사용자 말에 대한 한국어 답변(해요체, 이모지는 많아야 하나). 추천만 하면 1~2문장, 설명이나 목록을 물으면 필요한 만큼(많아야 6문장) 씁니다. 여러 항목을 나열할 때는 한 문장에 이어 쓰지 말고, 항목마다 줄바꿈 문자(\\n)로 줄을 나눠 "1. 항목" 형식으로 씁니다. 추천 목록 내용을 반복하지 않습니다.
+  "밥 먹으면서 보기 좋아요" 같은 맺음말을 습관처럼 붙이지 않습니다.
 - recommendations: 추천 목록. 무한도전과 무관한 질문이거나 되물어야 할 때는 빈 배열로 두고 reply에서 안내합니다.
   - title: 흔히 불리는 특집·에피소드 이름
-  - members: 주요 출연진
-  - reason: 왜 지금 요청에 맞고 밥 먹으면서 보기 좋은지 1~2문장
+  - members: 그 편을 이끈 사람만 많아야 3명. 전원이 고르게 나온 편이면 빈 배열로 둡니다.
+  - reason: 왜 지금 요청에 맞는지, 어떤 장면이 볼 만한지 1~2문장
   - searchQuery: 유튜브에서 이 에피소드가 바로 나올 검색어. "무한도전"으로 시작하고 특집 이름을 포함합니다.
 
 ## 참고할 대표 특집
@@ -133,19 +137,24 @@ export function searchUrl(searchQuery: string): string {
   return `https://www.youtube.com/results?search_query=${query}`;
 }
 
+export const SEARCH_LABEL = "▶ 유튜브에서 찾아보기";
+export const WATCH_LABEL = "▶ 유튜브에서 보기";
+
 export function formatRecommendation({
   reply,
   recommendations,
 }: RecommendationReply): string {
   const sections = recommendations.filter(usable).map((item, index) => {
     const lines = [
-      `### ${index + 1}. [${clean(item.title)}](${searchUrl(item.searchQuery)})`,
+      `### ${index + 1}. ${clean(item.title)}`,
       plain(item.reason),
     ];
 
     if (item.members.length) {
       lines.push(`출연: ${item.members.map(clean).join(", ")}`);
     }
+
+    lines.push(`[${SEARCH_LABEL}](${searchUrl(item.searchQuery)})`);
 
     return lines.filter(Boolean).join("\n\n");
   });

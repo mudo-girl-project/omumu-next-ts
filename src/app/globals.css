@@ -96,21 +96,55 @@ body {
     background-color 150ms ease-out;
 }
 
-/* 그림자를 직접 쓰는 요소라 Tailwind 링(box-shadow)이 먹지 않는다. 포커스는 outline 으로 그린다. */
-.sticker:focus-visible {
+/* 포커스 표시는 이 한 가지만 쓴다. */
+:focus-visible {
   outline: 3px solid var(--line);
   outline-offset: 3px;
 }
 
+/* 쓸 수 없는 버튼은 색을 빼서 고장이 아니라 꺼진 것으로 보이게 한다. */
+.sticker:disabled,
+.sticker[aria-disabled="true"] {
+  background: var(--paper-dark);
+  color: var(--ink-light);
+  border-color: var(--paper-dark);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* 보조 동작(복사, 지우기)은 모두 같은 크기의 아이콘 버튼이다. */
+.icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  color: var(--ink-light);
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--paper-light);
+  color: var(--ink-dark);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 a.sticker:hover,
-button.sticker:hover:not(:disabled),
-article.sticker:hover {
+button.sticker:hover:not(:disabled):not([aria-disabled="true"]) {
   transform: translate(-2px, -2px);
   box-shadow: 6px 6px 0 var(--accent);
 }
 
 a.sticker:active,
-button.sticker:active:not(:disabled) {
+button.sticker:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translate(2px, 2px);
   box-shadow: 2px 2px 0 var(--accent);
 }

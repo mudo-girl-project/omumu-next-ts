@@ -53,7 +53,7 @@ export default function ChatWelcome({
             aria-pressed={selected === option}
             // 다시 누르면 선택을 푼다.
             onClick={() => onSelect(selected === option ? null : option)}
-            className={`border-line focus-visible:ring-ink min-h-11 shrink-0 rounded-full border-2 px-4 text-sm font-bold transition-[background-color,transform] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:translate-y-0.5 motion-reduce:transition-none ${
+            className={`border-line min-h-11 shrink-0 rounded-full border-2 px-4 text-base font-bold transition-[background-color,transform] active:translate-y-0.5 motion-reduce:transition-none ${
               selected === option
                 ? "bg-accent text-on-accent"
                 : "bg-paper-light text-ink hover:bg-paper-dark"
@@ -75,7 +75,7 @@ export default function ChatWelcome({
         // 보내는 중에 또 누르면 같은 질문이 두 번 간다.
         onClick={() => !submitting && onPrompt(buildPrompt(mood, member))}
         aria-disabled={submitting}
-        className="sticker bg-accent text-on-accent hover:bg-accent-light focus-visible:ring-ink mt-1 min-h-12 self-start rounded-xl px-5 text-base font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-60"
+        className="sticker bg-accent text-on-accent mt-1 h-11 self-start rounded-full px-5 text-base font-bold"
       >
         {mood || member ? "이걸로 추천 받기" : "아무거나 추천 받기"}
       </button>

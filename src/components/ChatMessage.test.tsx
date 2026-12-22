@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import ChatMessage, { copyChatMessage } from "./ChatMessage";
 
 describe("ChatMessage", () => {
-  it("renders recommendations as video cards instead of markdown", () => {
+  it("shows the answer text with link previews for found videos", () => {
     const html = renderToStaticMarkup(
       <ChatMessage
-        message="### 1. [특집](https://example.com)"
-        reply="골랐어요."
+        message={
+          "골랐어요\n\n### 1. 돈가방을 갖고 튀어라\n\n[▶ 유튜브에서 보기](https://www.youtube.com/watch?v=abcdefghijk)"
+        }
+        createdAt={0}
         recommendations={[
           {
             title: "돈가방을 갖고 튀어라",
@@ -32,16 +34,19 @@ describe("ChatMessage", () => {
       />
     );
 
-    expect(html).toContain("골랐어요.");
+    // 글이 먼저고, 미리보기는 그 아래에 붙는다.
+    expect(html.indexOf("골랐어요")).toBeLessThan(html.indexOf("<ul"));
+    expect(html).toContain("<time");
+    expect(html).toContain('aria-label="답변 복사"');
     expect(html).toContain("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
     // 썸네일은 오무무 안에서 틀지 않고 유튜브 영상 페이지로 보낸다.
-    expect(html).toContain("돈가방을 갖고 튀어라, 유튜브에서 보기");
+    expect(html).toContain("실제 영상 제목");
     expect(html).not.toContain("<iframe");
     expect(html).toContain("1시간 15분");
     expect(html).toContain("https://www.youtube.com/watch?v=abcdefghijk");
-    // 영상을 못 찾은 편은 검색 주소로 보낸다.
-    expect(html).toContain("https://www.youtube.com/results?search_query=b");
-    expect(html).not.toContain("example.com");
+    // 영상을 못 찾은 편은 미리보기를 만들지 않는다.
+    expect(html.match(/<li class="rise"/g)).toHaveLength(1);
+    expect(html).not.toContain("search_query=b");
   });
 
   it("shows an older text-only answer as markdown with a copy button", () => {
@@ -60,12 +65,12 @@ describe("ChatMessage", () => {
       await copyChatMessage("추천 답변", async (text: string) => {
         copied = text;
       })
-    ).toBe("답변을 복사했어요.");
+    ).toBe("답변을 복사했어요");
     expect(copied).toBe("추천 답변");
     expect(
       await copyChatMessage("추천 답변", async () => {
         throw new Error("denied");
       })
-    ).toBe("복사하지 못했어요.");
+    ).toBe("복사하지 못했어요");
   });
 });

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/gemini", () => ({
   getVideoRecommendation: vi.fn(),
   searchUrl: (query: string) => `https://www.youtube.com/results?q=${query}`,
+  SEARCH_LABEL: "찾아보기",
+  WATCH_LABEL: "보기",
 }));
 vi.mock("@/lib/youtube", () => ({
   findVideos: vi.fn(async (queries: string[]) =>
@@ -22,7 +24,7 @@ import { getVideoRecommendation } from "@/lib/gemini";
 const originalApiKey = process.env.GEMINI_API_KEY;
 const mockRecommendation = vi.mocked(getVideoRecommendation);
 const recommended = {
-  response: "추천 결과",
+  response: "추천 결과 [찾아보기](https://www.youtube.com/results?q=검색어)",
   reply: "골랐어요.",
   recommendations: [
     {
@@ -118,9 +120,9 @@ describe("POST /api/chat", () => {
     const response = await POST(request('{"message": " 추천해줘 "}'));
 
     expect(response.status).toBe(200);
-    // 추천마다 찾은 영상과, 영상이 없을 때 쓸 검색 주소를 붙여 보낸다.
+    // 추천마다 찾은 영상을 붙이고, 글 속 검색 링크도 그 영상으로 바꿔 보낸다.
     expect(await response.json()).toEqual({
-      response: "추천 결과",
+      response: "추천 결과 [보기](https://www.youtube.com/watch?v=abcdefghijk)",
       reply: "골랐어요.",
       recommendations: [
         {

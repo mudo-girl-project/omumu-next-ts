@@ -17,7 +17,7 @@ export default function PopularVideos() {
     <section aria-labelledby="popular-title" className="mt-12">
       <h2
         id="popular-title"
-        className="font-display text-ink-dark mb-4 text-2xl sm:text-3xl"
+        className="font-display text-ink-dark mb-4 text-xl"
       >
         많이 찾는 편
       </h2>
@@ -32,7 +32,7 @@ export default function PopularVideos() {
               href={`https://www.youtube.com/watch?v=${video.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="sticker group bg-paper-light focus-visible:ring-accent block overflow-hidden rounded-xl focus-visible:ring-4 focus-visible:outline-none"
+              className="sticker group bg-paper-light block overflow-hidden rounded-xl"
             >
               <span className="bg-paper-dark block aspect-video overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -43,11 +43,12 @@ export default function PopularVideos() {
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
                 />
               </span>
-              <span className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <span className="text-ink-dark truncate text-sm font-bold">
+              {/* 답변의 링크 미리보기와 같은 짜임: 제목 한 줄, 아래에 작은 보조 글. */}
+              <span className="block p-3">
+                <span className="text-ink-dark line-clamp-2 text-base leading-snug font-bold">
                   {video.title}
                 </span>
-                <span className="bg-paper text-ink shrink-0 rounded-full px-2 py-0.5 text-xs">
+                <span className="text-ink-light mt-1 block text-xs">
                   {video.tag}
                 </span>
               </span>

@@ -10,7 +10,7 @@ export default function Home() {
           <Link
             href="/"
             aria-label="오무무 홈"
-            className="focus-visible:ring-accent flex min-h-11 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+            className="flex min-h-11 items-center gap-2 rounded-full"
           >
             <span className="bg-accent text-on-accent flex h-8 w-8 items-center justify-center rounded-full">
               <Logo className="h-5 w-5" />
@@ -20,7 +20,7 @@ export default function Home() {
           <nav aria-label="주요 메뉴">
             <Link
               href="/about"
-              className="hover:text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none"
+              className="hover:text-accent inline-flex min-h-11 items-center rounded-full px-3 text-base font-bold transition-colors motion-reduce:transition-none"
             >
               소개
             </Link>
@@ -29,12 +29,12 @@ export default function Home() {
       </header>
 
       <div className="mx-auto w-full max-w-3xl px-4 pt-8 pb-2 sm:px-6 sm:pt-12">
-        <p className="text-ink-light mb-2 text-sm font-bold">
+        <p className="text-ink-light mb-2 text-base font-bold">
           밥 먹으면서 볼 한 편
         </p>
         <h1 className="font-display text-ink-dark text-4xl leading-tight sm:text-6xl">
           오늘{" "}
-          <span className="bg-accent border-line text-on-accent inline-block -rotate-2 rounded-lg border-2 px-2">
+          <span className="bg-accent border-line text-on-accent inline-block -rotate-2 rounded-xl border-2 px-2">
             무도
           </span>{" "}
           뭐 보지?

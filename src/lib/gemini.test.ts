@@ -55,8 +55,9 @@ describe("formatRecommendation", () => {
   it("builds the YouTube search link from the query instead of trusting a model URL", () => {
     const markdown = formatRecommendation(reply);
 
+    expect(markdown).toContain("### 1. 무한상사 야유회");
     expect(markdown).toContain(
-      `### 1. [무한상사 야유회](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
+      `[▶ 유튜브에서 찾아보기](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
     );
     expect(markdown).toContain("출연: 유재석, 박명수");
   });
@@ -86,7 +87,7 @@ describe("formatRecommendation", () => {
       });
       const lines = markdown.split("\n").filter(Boolean);
 
-      expect(lines[1]).toMatch(/^### 1\. \[특집\]\(https:/);
+      expect(lines[1]).toBe("### 1. 특집");
       expect(lines.slice(2).join("")).not.toMatch(/^(#|-|>|\d+\.)/);
     }
   );

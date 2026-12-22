@@ -53,7 +53,7 @@ const notes = [
 ];
 
 const linkClass =
-  "text-ink hover:text-ink-dark focus-visible:ring-ink rounded font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
+  "text-accent hover:text-accent-light font-bold underline underline-offset-4";
 
 export default function About() {
   return (
@@ -68,12 +68,12 @@ export default function About() {
         <div className="mx-auto max-w-xl">
           <Link
             href="/"
-            className={`${linkClass} inline-flex min-h-11 items-center text-sm`}
+            className={`${linkClass} inline-flex min-h-11 items-center text-base`}
           >
             ← 추천 받으러 가기
           </Link>
 
-          <h1 className="mt-6 text-3xl font-bold tracking-tight">오무무</h1>
+          <h1 className="font-display text-ink-dark mt-6 text-4xl">오무무</h1>
           <p className="text-ink mt-4 leading-relaxed">
             밥 먹을 때 틀어둘 무한도전 편을 골라드려요. 보고 싶은 분위기나
             좋아하는 멤버를 고르거나 말하면 어울리는 편을 몇 개 추천하고,
@@ -81,10 +81,13 @@ export default function About() {
           </p>
 
           <section aria-labelledby="about-examples" className="mt-10">
-            <h2 id="about-examples" className="text-lg font-bold">
+            <h2
+              id="about-examples"
+              className="font-display text-ink-dark text-xl"
+            >
               이렇게 물어보세요
             </h2>
-            <ul className="text-ink border-ink-light/30 mt-3 space-y-2 border-l-2 pl-4">
+            <ul className="text-ink border-paper-dark/30 mt-3 space-y-2 border-l-2 pl-4">
               {examples.map((example) => (
                 <li key={example}>{example}</li>
               ))}
@@ -92,13 +95,13 @@ export default function About() {
           </section>
 
           <section aria-labelledby="about-notes" className="mt-10">
-            <h2 id="about-notes" className="text-lg font-bold">
+            <h2 id="about-notes" className="font-display text-ink-dark text-xl">
               알아두면 좋은 점
             </h2>
             <dl className="mt-3 space-y-5">
               {notes.map((note) => (
                 <div key={note.title}>
-                  <dt className="font-semibold">{note.title}</dt>
+                  <dt className="text-ink-dark font-bold">{note.title}</dt>
                   <dd className="text-ink mt-1 leading-relaxed">{note.body}</dd>
                 </div>
               ))}

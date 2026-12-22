@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVideoRecommendation, searchUrl, type ChatTurn } from "@/lib/gemini";
+import {
+  getVideoRecommendation,
+  searchUrl,
+  SEARCH_LABEL,
+  WATCH_LABEL,
+  type ChatTurn,
+} from "@/lib/gemini";
 import { findVideos } from "@/lib/youtube";
 import type { RecommendationCard } from "@/lib/chatHistory";
 
@@ -109,7 +115,23 @@ export async function POST(request: NextRequest) {
       video: videos[index],
     }));
 
-    return NextResponse.json({ response, reply, recommendations: cards });
+    // 영상을 찾은 추천은 글의 검색 링크도 그 영상으로 바꾼다: 아래 미리보기와 같은 곳을 가리킨다.
+    const linked = cards.reduce(
+      (text, card) =>
+        card.video
+          ? text.replace(
+              `[${SEARCH_LABEL}](${card.searchUrl})`,
+              `[${WATCH_LABEL}](https://www.youtube.com/watch?v=${card.video.id})`
+            )
+          : text,
+      response
+    );
+
+    return NextResponse.json({
+      response: linked,
+      reply,
+      recommendations: cards,
+    });
   } catch (error) {
     console.error("API 오류:", error);
     return NextResponse.json(
