@@ -134,7 +134,7 @@ fix(api): validate request body in /api/chat route
 
 ### Commitizen
 
-형식을 외우기 번거로우면 `npm run commit`을 실행하세요. 질문에 답하면 형식에 맞는 메시지가 만들어집니다.
+형식을 외우기 번거로우면 `npm run commit`을 실행하세요. 질문에 답하면 메시지가 만들어집니다. 목록에 나오는 `build`, `revert`는 위 표에 없어 `commitlint`가 거부하므로 고르지 마세요.
 
 ## 컬러 팔레트
 
