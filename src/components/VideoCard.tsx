@@ -3,6 +3,9 @@
 import { useState } from "react";
 import type { RecommendationCard } from "@/lib/chatHistory";
 
+// 컴포넌트 밖에 둔다: 안에서 만들면 리렌더마다 다시 불려 재생 중에 포커스를 빼앗는다.
+const focusFrame = (frame: HTMLIFrameElement | null) => frame?.focus();
+
 interface VideoCardProps {
   card: RecommendationCard;
   index: number;
@@ -23,7 +26,7 @@ export default function VideoCard({ card, index }: VideoCardProps) {
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
               // 사라진 재생 버튼 대신 플레이어가 키보드 포커스를 받는다.
-              ref={(frame) => frame?.focus()}
+              ref={focusFrame}
               className="absolute inset-0 h-full w-full"
             />
           ) : (
