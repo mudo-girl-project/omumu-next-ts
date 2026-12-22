@@ -1,7 +1,7 @@
-# 오무무 (Omumu) 🍚📺
+# 오무무 (Omumu)
 
-오늘 무한도전 뭐 보지?
-밥 먹으면서 볼 무한도전 유튜브 영상을 AI가 추천해주는 서비스입니다.
+"오늘 무한도전 뭐 보지?"
+보고 싶은 분위기나 출연자를 말하면 어울리는 무한도전 편을 골라 주는 채팅 서비스입니다.
 
 <img src="./src/screenshots/chat-example.gif" alt="오무무 채팅 및 답변 예시 이미지" />
 
@@ -34,7 +34,7 @@ cp .env.example .env.local
 - `GEMINI_FALLBACK_MODEL`: 기본 모델이 혼잡(503)·한도 초과(429)이거나 8초 안에 답하지 않을 때 쓰는 예비 모델(기본값: `gemini-3.5-flash-lite`)
 - `ADSENSE_CLIENT`: AdSense publisher ID에서 `ca-pub-`를 제외한 값(광고를 사용할 때만)
 
-> 💡 Gemini API 키는 [Google AI Studio](https://aistudio.google.com/app/apikey)에서 무료로 발급받을 수 있습니다.
+Gemini API 키는 [Google AI Studio](https://aistudio.google.com/app/apikey)에서 무료로 발급받을 수 있습니다.
 
 ### 3. 개발 서버 실행
 
@@ -54,10 +54,11 @@ npm run build
 
 ## 주요 기능
 
-- 🤖 **AI 기반 추천**: Gemini AI가 사용자의 요청에 맞는 무한도전 영상을 추천
-- 💬 **대화형 인터페이스**: 자연스러운 채팅 방식으로 영상 추천 요청
-- 📱 **반응형 디자인**: 모바일, 태블릿, 데스크톱 모두 지원
-- 🎨 **세련된 UI**: 잿빛 아이보리와 다크 브라운 컬러 테마
+- 질문에 맞는 편을 몇 개 추천하고 고른 이유를 함께 알려줍니다.
+- 추천 제목을 누르면 유튜브 검색 결과로 이동합니다. 영상 주소를 모델이 지어내지 않도록 검색어만 받아 서버에서 링크를 만듭니다.
+- 직전 대화를 함께 보내므로 "그거 말고 다른 편"처럼 이어서 물을 수 있습니다.
+- 대화 기록은 브라우저(localStorage)에만 저장됩니다.
+- AI가 고른 추천이라 편 이름이나 내용이 틀릴 수 있습니다.
 
 ## 사용 예시
 
@@ -69,32 +70,34 @@ npm run build
 ## 프로젝트 구조
 
 ```
-omuomu-next-ts/
+omumu-next-ts/
 ├── src/
 │   ├── app/
-│   │   ├── api/chat/route.ts    # Gemini API 엔드포인트
-│   │   ├── globals.css          # 테마 및 폰트 설정
+│   │   ├── about/page.tsx       # 소개 페이지
+│   │   ├── api/chat/route.ts    # 채팅 API (입력 검증 후 Gemini 호출)
+│   │   ├── globals.css          # 색상·폰트
 │   │   ├── layout.tsx           # 루트 레이아웃
 │   │   └── page.tsx             # 메인 페이지
 │   ├── components/
-│   │   ├── Chatbot.tsx          # 챗봇 메인 컴포넌트
-│   │   ├── ChatInput.tsx        # 입력 컴포넌트
-│   │   └── ChatMessage.tsx      # 메시지 컴포넌트
+│   │   ├── Chatbot.tsx          # 대화 상태, 요청, 기록 복원
+│   │   ├── ChatWelcome.tsx      # 첫 화면과 추천 질문
+│   │   ├── ChatInput.tsx        # 입력창
+│   │   ├── ChatMessage.tsx      # 메시지 말풍선
+│   │   └── Logo.tsx             # 로고 (SVG)
 │   └── lib/
-│       └── gemini.ts            # Gemini API 설정
-└── .env.local                   # 환경 변수 (API 키 설정 필요)
+│       ├── gemini.ts            # 프롬프트, 모델 호출, 답변 형식
+│       └── chatHistory.ts       # 대화 기록 저장 형식
+└── .env.local                   # 환경 변수 (직접 만들어야 함)
 ```
 
 ## 커밋 메시지 컨벤션
 
-프로젝트의 커밋 히스토리를 일관되게 유지하기 위해 아래의 컨벤션을 따릅니다. 한국어로 작성하되, 제목은 영어 타입(선택) 또는 한글을 사용해도 무방합니다. 핵심은 형식의 일관성입니다.
+커밋 제목은 Conventional Commits 형식을 따르고, `commit-msg` 훅의 `commitlint`가 검사합니다. 본문은 한국어로 씁니다.
 
 - 형식: `<type>(<scope>): <subject>`
   - `type`: 아래 표 참조
   - `scope`(선택): 변경 대상(예: `chat`, `api`, `layout`)
   - `subject`: 간결한 변경 요약(명령형, 50자 이내 권장)
-
-아래 표는 `type`에 대한 상세 설명입니다. 각 타입의 사용 시점과 간단한 예시를 함께 제공합니다.
 
 | Type     | 설명                                                      | 사용 시점                                    | 예시                                           |
 | -------- | --------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------- |
@@ -129,44 +132,9 @@ fix(api): validate request body in /api/chat route
 - 클라이언트에서 오는 빈 메시지/잘못된 형식 처리 추가
 ```
 
-권장 추가 도구:
+### Commitizen
 
-- 로컬에서 커밋 메시지 규칙을 강제하려면 `commitlint` + `husky`를 사용하세요.
-- 사용자 편의를 위해 `commitizen`을 도입할 수 있습니다.
-
-### Commitizen 사용 예시
-
-Commitizen을 사용하면 인터랙티브한 질문을 통해 규칙에 맞는 커밋 메시지를 쉽게 만들 수 있습니다. 간단한 사용 흐름과 생성 예시는 아래와 같습니다.
-
-1. 실행
-
-```bash
-npm run commit
-# 또는
-npx cz
-```
-
-2. 질문 예시
-
-- `type` 선택: feat
-- `scope` 입력: chat
-- `subject` 입력: add ChatInput component
-- `body` 입력: Enter 키 전송과 빈 메시지 방지 로직 구현
-- `footer` 입력(선택): Refs: #42
-
-3. Commitizen이 생성하는 최종 커밋 메시지 예시
-
-```
-feat(chat): add ChatInput component
-
-- Enter 키 전송과 빈 메시지 방지 로직 구현
-
-Refs: #42
-```
-
-4. 훅 검증
-
-생성된 메시지는 `.husky/commit-msg` 훅에서 `commitlint`로 검증됩니다. 규칙 위반 시 커밋이 차단되며 메시지를 수정하고 다시 시도하세요.
+형식을 외우기 번거로우면 `npm run commit`을 실행하세요. 질문에 답하면 형식에 맞는 메시지가 만들어집니다.
 
 ## 컬러 팔레트
 
