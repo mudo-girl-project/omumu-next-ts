@@ -60,6 +60,8 @@ export default function ChatMessage({
       <div className="bg-paper-light text-ink max-w-full rounded-xl px-4 py-3 text-base leading-relaxed break-words sm:max-w-[85%]">
         <ReactMarkdown
           remarkPlugins={[remarkBreaks]}
+          // 모델이 쓴 글이라 이미지는 그리지 않는다: 열기만 해도 바깥 주소로 요청이 나간다.
+          disallowedElements={["img"]}
           components={{
             // 제목 스타일링
             h1: ({ children }) => (

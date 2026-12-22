@@ -149,8 +149,20 @@ export default function Chatbot() {
     // 복원 전의 빈 상태에서는 아무것도 하지 않는다 (복원 표시를 지우면 안 된다).
     if (!last) return;
 
+    const turn = lastTurnRef.current;
+    const top = turn?.getBoundingClientRect().top ?? 0;
+
+    // 답이 도착했을 때 위쪽의 지난 대화를 읽고 있으면(마지막 질문이 화면 밖) 끌어내리지 않는다.
+    if (
+      !last.isUser &&
+      !instantScroll.current &&
+      (top < 0 || top > window.innerHeight)
+    ) {
+      return;
+    }
+
     // 마지막 대화의 내 말을 화면 위쪽에 둔다. 답이 도착해 길어져도 질문과 답의 시작이 함께 보인다.
-    lastTurnRef.current?.scrollIntoView({
+    turn?.scrollIntoView({
       behavior: getScrollBehavior(
         instantScroll.current ||
           Boolean(

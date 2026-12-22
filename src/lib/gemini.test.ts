@@ -14,6 +14,8 @@ import {
   formatRecommendation,
   getVideoRecommendation,
   parseRecommendationReply,
+  SEARCH_LABEL,
+  searchUrl,
 } from "./gemini";
 
 const reply = {
@@ -60,6 +62,19 @@ describe("formatRecommendation", () => {
       `[▶ 유튜브에서 찾아보기](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
     );
     expect(markdown).toContain("출연: 유재석, 박명수");
+  });
+
+  it("writes the search link exactly as the route looks it up to swap in a found video", () => {
+    const item = {
+      title: "특집 (2009)",
+      members: [],
+      reason: "이유",
+      searchQuery: "무한도전 [특집] (2009)",
+    };
+
+    expect(
+      formatRecommendation({ reply: "답", recommendations: [item] })
+    ).toContain(`[${SEARCH_LABEL}](${searchUrl(item.searchQuery)})`);
   });
 
   it("returns only the reply when there is nothing to recommend", () => {
