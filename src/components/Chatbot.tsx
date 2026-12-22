@@ -9,8 +9,11 @@ import {
   limitChatHistory,
   parseChatHistory,
   serializeChatHistory,
+  parseRecommendationCards,
   type ChatHistoryMessage,
 } from "@/lib/chatHistory";
+
+type Reply = Pick<ChatHistoryMessage, "content" | "reply" | "recommendations">;
 
 // 서버로 보내는 이전 대화 수 (route.ts 의 MAX_HISTORY_TURNS 와 같다)
 const HISTORY_TURNS = 10;
@@ -19,7 +22,7 @@ export async function requestChatReply(
   message: string,
   history: ChatHistoryMessage[] = [],
   fetcher: typeof fetch = fetch
-): Promise<string> {
+): Promise<Reply> {
   const response = await fetcher("/api/chat", {
     method: "POST",
     headers: {
@@ -54,7 +57,18 @@ export async function requestChatReply(
     throw new Error("답변을 읽지 못했어요.");
   }
 
-  return data.response;
+  // 카드 정보가 없거나 모양이 틀리면 글(마크다운)만으로 보여 준다.
+  const recommendations =
+    "recommendations" in data
+      ? parseRecommendationCards(data.recommendations)
+      : null;
+
+  return {
+    content: data.response,
+    ...(recommendations &&
+      "reply" in data &&
+      typeof data.reply === "string" && { reply: data.reply, recommendations }),
+  };
 }
 
 export function getScrollBehavior(
@@ -141,7 +155,7 @@ export default function Chatbot() {
       const responseCreatedAt = Date.now();
       const aiMessage: ChatHistoryMessage = {
         id: (responseCreatedAt + 1).toString(),
-        content: reply,
+        ...reply,
         isUser: false,
         createdAt: responseCreatedAt,
       };
@@ -219,6 +233,8 @@ export default function Chatbot() {
               message={msg.content}
               isUser={msg.isUser}
               createdAt={msg.createdAt}
+              reply={msg.reply}
+              recommendations={msg.recommendations}
             />
           </div>
         ))}

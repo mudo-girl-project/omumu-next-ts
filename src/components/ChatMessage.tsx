@@ -3,6 +3,8 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
+import VideoCard from "./VideoCard";
+import type { RecommendationCard } from "@/lib/chatHistory";
 
 const timeFormatter = new Intl.DateTimeFormat("ko-KR", {
   hour: "2-digit",
@@ -26,6 +28,9 @@ interface ChatMessageProps {
   isUser: boolean;
   isLoading?: boolean;
   createdAt?: number;
+  /** 있으면 마크다운 대신 한마디 답과 영상 카드로 그린다. */
+  reply?: string;
+  recommendations?: RecommendationCard[];
 }
 
 export default function ChatMessage({
@@ -33,7 +38,11 @@ export default function ChatMessage({
   isUser,
   isLoading,
   createdAt,
+  reply,
+  recommendations,
 }: ChatMessageProps) {
+  const cards = !isUser && !isLoading && recommendations?.length;
+
   const [copyStatus, setCopyStatus] = useState("");
   const time =
     typeof createdAt === "number" ? timeFormatter.format(createdAt) : null;
@@ -41,11 +50,15 @@ export default function ChatMessage({
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"} mb-4`}>
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-          isUser
-            ? "bg-accent text-ink-dark rounded-br-md"
-            : "bg-paper-dark text-ink-dark rounded-bl-md"
-        }`}
+        className={
+          cards
+            ? "w-full"
+            : `max-w-[80%] rounded-2xl px-4 py-3 ${
+                isUser
+                  ? "bg-accent text-ink-dark rounded-br-md"
+                  : "bg-paper-dark text-ink-dark rounded-bl-md"
+              }`
+        }
       >
         <span className="sr-only">{isUser ? "사용자:" : "오무무:"}</span>
         {isLoading ? (
@@ -62,6 +75,19 @@ export default function ChatMessage({
           <div className="text-sm leading-relaxed whitespace-pre-wrap">
             {message}
           </div>
+        ) : cards ? (
+          <>
+            {reply && (
+              <p className="text-ink-dark mb-3 text-base leading-relaxed font-medium">
+                {reply}
+              </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {recommendations.map((card, index) => (
+                <VideoCard key={index} card={card} index={index} />
+              ))}
+            </div>
+          </>
         ) : (
           <div className="text-ink-dark text-sm leading-relaxed">
             <ReactMarkdown

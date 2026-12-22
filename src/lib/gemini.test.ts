@@ -151,7 +151,9 @@ describe("getVideoRecommendation", () => {
       { isUser: false, content: "무한상사" },
     ]);
 
-    expect(result).toBe(formatRecommendation(reply));
+    expect(result.response).toBe(formatRecommendation(reply));
+    expect(result.reply).toBe(reply.reply);
+    expect(result.recommendations).toHaveLength(reply.recommendations.length);
     expect(generateContent.mock.calls[0][0].model).toBe("gemini-helium");
     expect(generateContent.mock.calls[0][0].contents).toEqual([
       { role: "user", parts: [{ text: "웃긴 거" }] },
@@ -167,7 +169,7 @@ describe("getVideoRecommendation", () => {
         .mockRejectedValueOnce(Object.assign(new Error("busy"), { status }))
         .mockResolvedValueOnce({ text: JSON.stringify(reply) });
 
-      await expect(getVideoRecommendation("추천")).resolves.toContain(
+      expect((await getVideoRecommendation("추천")).response).toContain(
         "무한상사 야유회"
       );
       expect(generateContent.mock.calls[1][0].model).toBe(
@@ -183,7 +185,7 @@ describe("getVideoRecommendation", () => {
       )
       .mockResolvedValueOnce({ text: JSON.stringify(reply) });
 
-    await expect(getVideoRecommendation("추천")).resolves.toContain(
+    expect((await getVideoRecommendation("추천")).response).toContain(
       "무한상사 야유회"
     );
     expect(generateContent).toHaveBeenCalledTimes(2);

@@ -1,16 +1,25 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import Chatbot, { getScrollBehavior, requestChatReply } from "./Chatbot";
+import { buildPrompt } from "./ChatWelcome";
 
 describe("Chatbot", () => {
-  it("offers useful prompts before the first message", () => {
+  it("lets the user pick a mood and a member before the first message", () => {
     const html = renderToStaticMarkup(<Chatbot />);
 
-    expect(html).toContain("유재석이 나오는 웃긴 편 추천해줘");
-    expect(html).toContain("마음 따뜻해지는 감동적인 편 알려줘");
-    expect(html).toContain("무도 가요제 중 재밌는 편 추천해줘");
-    expect(html).toContain("밥 먹는 동안 볼 짧은 편 찾아줘");
-    expect(html).not.toContain("박명수랑 정준하가 나오는 영상 찾아줘");
+    expect(html).toContain("분위기");
+    expect(html).toContain("추격전");
+    expect(html).toContain("유재석");
+    expect(html).toContain("아무거나 추천 받기");
+  });
+
+  it("builds the prompt from the picked mood and member", () => {
+    expect(buildPrompt("웃긴", "유재석")).toBe(
+      "유재석 나오는 웃긴 편 추천해줘"
+    );
+    expect(buildPrompt("추격전", null)).toBe("추격전 편 추천해줘");
+    expect(buildPrompt(null, "하하")).toBe("하하 나오는 편 추천해줘");
+    expect(buildPrompt(null, null)).toContain("아무거나");
   });
 
   it("exposes the conversation as a labelled log", () => {
@@ -49,7 +58,36 @@ describe("Chatbot", () => {
       fetcher
     );
 
-    expect(response).toBe("무한도전 추천");
+    expect(response).toEqual({ content: "무한도전 추천" });
+  });
+
+  it("keeps the cards only when the response carries a valid list", async () => {
+    const card = {
+      title: "특집",
+      reason: "이유",
+      members: ["유재석"],
+      searchUrl: "https://www.youtube.com/results?search_query=x",
+      video: {
+        id: "abcdefghijk",
+        title: "영상",
+        channel: "채널",
+        duration: "",
+      },
+    };
+    const reply = (recommendations: unknown) =>
+      requestChatReply("추천", [], async () =>
+        Response.json({ response: "글", reply: "답", recommendations })
+      );
+
+    expect(await reply([card])).toEqual({
+      content: "글",
+      reply: "답",
+      recommendations: [card],
+    });
+    // 영상 ID 가 형식에 안 맞으면 카드를 버리고 글로만 보여 준다.
+    expect(
+      await reply([{ ...card, video: { ...card.video, id: 'x" onload=' } }])
+    ).toEqual({ content: "글" });
   });
 
   it("rejects failed and malformed chat responses", async () => {

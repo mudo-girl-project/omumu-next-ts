@@ -3,6 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/gemini", () => ({
   getVideoRecommendation: vi.fn(),
+  searchUrl: (query: string) => `https://www.youtube.com/results?q=${query}`,
+}));
+vi.mock("@/lib/youtube", () => ({
+  findVideos: vi.fn(async (queries: string[]) =>
+    queries.map((query) => ({
+      id: "abcdefghijk",
+      title: `${query} 영상`,
+      channel: "채널",
+      duration: "10분",
+    }))
+  ),
 }));
 
 import { POST } from "./route";
@@ -10,6 +21,18 @@ import { getVideoRecommendation } from "@/lib/gemini";
 
 const originalApiKey = process.env.GEMINI_API_KEY;
 const mockRecommendation = vi.mocked(getVideoRecommendation);
+const recommended = {
+  response: "추천 결과",
+  reply: "골랐어요.",
+  recommendations: [
+    {
+      title: "특집",
+      members: ["유재석"],
+      reason: "이유",
+      searchQuery: "검색어",
+    },
+  ],
+};
 
 function request(body: string) {
   return new NextRequest("http://localhost/api/chat", {
@@ -65,7 +88,7 @@ describe("POST /api/chat", () => {
 
   it("accepts a message with exactly 500 characters", async () => {
     const message = "a".repeat(500);
-    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    mockRecommendation.mockResolvedValueOnce(recommended);
 
     const response = await POST(request(JSON.stringify({ message })));
 
@@ -90,12 +113,30 @@ describe("POST /api/chat", () => {
   });
 
   it("trims a valid message before requesting a recommendation", async () => {
-    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    mockRecommendation.mockResolvedValueOnce(recommended);
 
     const response = await POST(request('{"message": " 추천해줘 "}'));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ response: "추천 결과" });
+    // 추천마다 찾은 영상과, 영상이 없을 때 쓸 검색 주소를 붙여 보낸다.
+    expect(await response.json()).toEqual({
+      response: "추천 결과",
+      reply: "골랐어요.",
+      recommendations: [
+        {
+          title: "특집",
+          members: ["유재석"],
+          reason: "이유",
+          searchUrl: "https://www.youtube.com/results?q=검색어",
+          video: {
+            id: "abcdefghijk",
+            title: "검색어 영상",
+            channel: "채널",
+            duration: "10분",
+          },
+        },
+      ],
+    });
     expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", []);
   });
 
@@ -132,7 +173,7 @@ describe("POST /api/chat", () => {
   });
 
   it("passes prior turns starting from the first user turn", async () => {
-    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    mockRecommendation.mockResolvedValueOnce(recommended);
 
     await POST(
       request(
@@ -154,7 +195,7 @@ describe("POST /api/chat", () => {
   });
 
   it("keeps only the latest 10 turns and caps each turn's length", async () => {
-    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    mockRecommendation.mockResolvedValueOnce(recommended);
     const history = Array.from({ length: 14 }, (_, index) => ({
       isUser: index % 2 === 0,
       content: `${index}:${"a".repeat(3000)}`,
@@ -169,7 +210,7 @@ describe("POST /api/chat", () => {
   });
 
   it("drops empty turns and unanswered questions so roles alternate", async () => {
-    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    mockRecommendation.mockResolvedValueOnce(recommended);
 
     await POST(
       request(

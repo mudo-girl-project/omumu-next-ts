@@ -5,7 +5,7 @@ export interface ChatTurn {
   content: string;
 }
 
-interface Recommendation {
+export interface Recommendation {
   title: string;
   members: string[];
   reason: string;
@@ -119,31 +119,36 @@ const plain = (value: string) =>
     ""
   );
 
+// 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
+const usable = (item: Recommendation) =>
+  Boolean(clean(item.title) && clean(item.searchQuery));
+
 /** 링크는 모델이 아니라 여기서 만든다: 지어낸 URL이 사용자에게 가지 않게 한다. */
+export function searchUrl(searchQuery: string): string {
+  // 괄호는 encodeURIComponent 가 남겨 두는데, 마크다운 링크를 끊는다.
+  const query = encodeURIComponent(clean(searchQuery)).replace(/[()]/g, (c) =>
+    c === "(" ? "%28" : "%29"
+  );
+
+  return `https://www.youtube.com/results?search_query=${query}`;
+}
+
 export function formatRecommendation({
   reply,
   recommendations,
 }: RecommendationReply): string {
-  const sections = recommendations
-    // 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
-    .filter((item) => clean(item.title) && clean(item.searchQuery))
-    .map((item, index) => {
-      // 괄호는 encodeURIComponent 가 남겨 두는데, 마크다운 링크를 끊는다.
-      const query = encodeURIComponent(clean(item.searchQuery)).replace(
-        /[()]/g,
-        (c) => (c === "(" ? "%28" : "%29")
-      );
-      const lines = [
-        `### ${index + 1}. [${clean(item.title)}](https://www.youtube.com/results?search_query=${query})`,
-        plain(item.reason),
-      ];
+  const sections = recommendations.filter(usable).map((item, index) => {
+    const lines = [
+      `### ${index + 1}. [${clean(item.title)}](${searchUrl(item.searchQuery)})`,
+      plain(item.reason),
+    ];
 
-      if (item.members.length) {
-        lines.push(`출연: ${item.members.map(clean).join(", ")}`);
-      }
+    if (item.members.length) {
+      lines.push(`출연: ${item.members.map(clean).join(", ")}`);
+    }
 
-      return lines.filter(Boolean).join("\n\n");
-    });
+    return lines.filter(Boolean).join("\n\n");
+  });
 
   return [reply.trim(), ...sections].filter(Boolean).join("\n\n");
 }
@@ -168,7 +173,7 @@ function isRetryable(error: unknown): boolean {
 export async function getVideoRecommendation(
   userMessage: string,
   history: ChatTurn[] = []
-): Promise<string> {
+): Promise<{ response: string } & RecommendationReply> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
   const request = (model: string, timeoutMs: number, attempts: number) =>
     ai.models.generateContent({
@@ -216,5 +221,14 @@ export async function getVideoRecommendation(
     throw new Error("Gemini returned an empty reply");
   }
 
-  return markdown;
+  return {
+    response: markdown,
+    reply: parsed.reply.trim(),
+    recommendations: parsed.recommendations.filter(usable).map((item) => ({
+      title: clean(item.title),
+      reason: plain(item.reason),
+      members: item.members.map(clean).filter(Boolean),
+      searchQuery: clean(item.searchQuery),
+    })),
+  };
 }

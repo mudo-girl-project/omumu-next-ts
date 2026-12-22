@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
+import { getVideoRecommendation, searchUrl, type ChatTurn } from "@/lib/gemini";
+import { findVideos } from "@/lib/youtube";
+import type { RecommendationCard } from "@/lib/chatHistory";
 
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_CHARS = 2000;
@@ -92,12 +94,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const recommendation = await getVideoRecommendation(
+    const { response, reply, recommendations } = await getVideoRecommendation(
       normalizedMessage,
       history
     );
+    const videos = await findVideos(
+      recommendations.map((item) => item.searchQuery)
+    );
+    const cards: RecommendationCard[] = recommendations.map((item, index) => ({
+      title: item.title,
+      reason: item.reason,
+      members: item.members,
+      searchUrl: searchUrl(item.searchQuery),
+      video: videos[index],
+    }));
 
-    return NextResponse.json({ response: recommendation });
+    return NextResponse.json({ response, reply, recommendations: cards });
   } catch (error) {
     console.error("API 오류:", error);
     return NextResponse.json(
