@@ -13,7 +13,7 @@ export function StructuredData() {
     "@type": "Service",
     name: "오무무 - 무한도전 영상 추천 AI",
     description:
-      "분위기나 멤버를 말하면 밥 먹으면서 볼 무한도전 편을 유튜브 검색 링크와 함께 추천해요.",
+      "분위기나 멤버를 말하면 밥 먹으면서 볼 무한도전 편을 유튜브 영상과 함께 추천해요.",
     url: "https://omumu.vercel.app",
     provider: {
       "@type": "Organization",

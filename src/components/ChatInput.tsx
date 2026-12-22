@@ -34,50 +34,48 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="bg-paper-light border-paper-dark flex shrink-0 items-start gap-2 border-t p-3 sm:gap-3 sm:p-4"
-    >
+    <form onSubmit={handleSubmit} className="flex items-start gap-2 sm:gap-3">
       <div className="min-w-0 flex-1">
         <textarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={handleKeyDown}
           maxLength={500}
-          placeholder="어떤 무도 영상 볼까요?"
+          placeholder="예: 유재석 나오는 웃긴 편"
           aria-label="무한도전 영상 요청"
           aria-describedby="chat-input-hint"
-          className="border-ink-light bg-paper text-ink placeholder:text-ink-light focus:border-ink focus:ring-ink/20 block max-h-[120px] min-h-12 w-full resize-none rounded-xl border px-3 py-3 text-sm focus:ring-2 focus:outline-none sm:min-h-[52px] sm:px-4 sm:text-base"
+          className="sticker bg-paper-light text-ink-dark placeholder:text-ink-light focus:ring-accent block max-h-[120px] min-h-14 w-full resize-none rounded-xl px-4 py-3.5 text-base focus:ring-4 focus:outline-none sm:text-lg"
           rows={1}
         />
         <div
           id="chat-input-hint"
-          className="text-ink-light mt-1.5 flex min-h-4 justify-between gap-2 px-1 text-xs"
+          className="text-ink-light flex justify-between gap-2 px-1 text-xs"
         >
-          <span className="sr-only sm:not-sr-only">
-            Enter 전송 · Shift+Enter 줄바꿈
-          </span>
+          <span className="sr-only">Enter 전송 · Shift+Enter 줄바꿈</span>
           {input.length >= 450 && (
-            <span className="ml-auto">{input.length}/500</span>
+            <span className="mt-1.5 ml-auto">{input.length}/500</span>
           )}
         </div>
       </div>
       <button
         type="submit"
-        aria-label="메시지 보내기"
+        aria-label="추천 찾기"
         disabled={!input.trim() || submitting}
-        className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink flex min-h-12 items-center gap-2 rounded-xl px-4 py-3 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[52px] sm:px-6"
+        className="sticker bg-accent text-ink-dark hover:bg-accent-light focus-visible:ring-ink font-display flex min-h-14 items-center gap-2 rounded-xl px-4 text-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:px-6"
       >
         <svg
           aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
-          fill="currentColor"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
           className="h-5 w-5"
         >
-          <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
         </svg>
-        <span className="hidden sm:inline">보내기</span>
+        <span className="hidden sm:inline">찾기</span>
       </button>
     </form>
   );

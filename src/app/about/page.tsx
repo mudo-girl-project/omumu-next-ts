@@ -19,7 +19,7 @@ const aboutPageSchema = {
     "@type": "Service",
     name: "오무무",
     description:
-      "밥 먹으면서 볼 무한도전 편을 골라주는 채팅. 분위기나 멤버를 말하면 유튜브 검색 링크와 함께 추천해요.",
+      "밥 먹으면서 볼 무한도전 편을 골라주는 채팅. 분위기나 멤버를 고르면 유튜브 영상과 함께 추천해요.",
     url: "https://omumu.vercel.app",
     offers: {
       "@type": "Offer",
@@ -40,11 +40,11 @@ const examples = [
 const notes = [
   {
     title: "추천이 틀릴 수 있어요",
-    body: "추천은 Google Gemini가 기억하는 내용으로 만들어요. 없는 편을 말하거나 출연진을 헷갈릴 때가 있어요. 그래서 영상 주소를 직접 드리지 않고, 유튜브에서 그 편을 찾는 검색 링크를 붙여요.",
+    body: "추천은 Google Gemini가 기억하는 내용으로 만들어요. 없는 편을 말하거나 출연진을 헷갈릴 때가 있어요. 영상은 AI가 주소를 지어내지 않고 유튜브에서 실제로 찾아 붙이는데, 검색 결과라서 추천한 편과 다른 영상이 붙을 수도 있어요.",
   },
   {
     title: "대화 기록은 이 브라우저에만 저장돼요",
-    body: "‘대화 지우기’를 누르면 사라져요. 다만 추천을 만들려면 질문과 직전 대화 일부를 Google Gemini로 보내야 해요.",
+    body: "‘찾은 기록 지우기’를 누르면 사라져요. 다만 추천을 만들려면 질문과 직전 대화 일부를 Google Gemini로 보내야 해요.",
   },
   {
     title: "무료예요",
@@ -75,9 +75,9 @@ export default function About() {
 
           <h1 className="mt-6 text-3xl font-bold tracking-tight">오무무</h1>
           <p className="text-ink mt-4 leading-relaxed">
-            밥 먹을 때 틀어둘 무한도전 편을 골라주는 채팅이에요. 보고 싶은
-            분위기나 좋아하는 멤버를 말하면 어울리는 편을 몇 개 추천하고,
-            유튜브에서 바로 찾을 수 있게 검색 링크를 붙여드려요.
+            밥 먹을 때 틀어둘 무한도전 편을 골라드려요. 보고 싶은 분위기나
+            좋아하는 멤버를 고르거나 말하면 어울리는 편을 몇 개 추천하고,
+            유튜브에서 찾은 실제 영상을 붙여드려요.
           </p>
 
           <section aria-labelledby="about-examples" className="mt-10">

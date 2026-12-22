@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import ChatWelcome from "./ChatWelcome";
+import PopularVideos from "./PopularVideos";
 import {
   CHAT_HISTORY_KEY,
   limitChatHistory,
@@ -77,37 +78,58 @@ export function getScrollBehavior(
   return prefersReducedMotion ? "auto" : "smooth";
 }
 
+interface Turn {
+  question: ChatHistoryMessage;
+  answer?: ChatHistoryMessage;
+}
+
+/** 저장된 메시지 목록을 질문-답 묶음으로 바꾼다. 최근 것이 먼저다. */
+export function toTurns(messages: ChatHistoryMessage[]): Turn[] {
+  const turns: Turn[] = [];
+
+  for (const message of messages) {
+    if (message.isUser) {
+      turns.push({ question: message });
+    } else if (turns.length && !turns[turns.length - 1].answer) {
+      turns[turns.length - 1].answer = message;
+    }
+  }
+
+  return turns.reverse();
+}
+
+function Skeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <p className="text-ink mb-4 text-base">볼 만한 편을 고르고 있어요</p>
+      <div
+        aria-hidden="true"
+        className="grid animate-pulse gap-4 motion-reduce:animate-none sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {[0, 1].map((key) => (
+          <div
+            key={key}
+            className="border-paper-dark overflow-hidden rounded-xl border-2"
+          >
+            <div className="bg-paper-dark aspect-video" />
+            <div className="space-y-2 p-4">
+              <div className="bg-paper-dark h-5 w-2/3 rounded" />
+              <div className="bg-paper-dark h-3 w-full rounded" />
+              <div className="bg-paper-dark h-3 w-4/5 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Chatbot() {
   const [messages, setMessages] = useState<ChatHistoryMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
-  const [lastMessageId, setLastMessageId] = useState<string | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
-  const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  // 저장된 대화를 복원할 때는 애니메이션 없이 마지막 대화로 바로 간다.
-  const instantScroll = useRef(false);
-
-  const scrollToMessage = (messageId: string) => {
-    const messageEl = messageRefs.current.get(messageId);
-    if (messageEl) {
-      const prefersReducedMotion = window.matchMedia?.(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      messageEl.scrollIntoView({
-        behavior: getScrollBehavior(
-          instantScroll.current || Boolean(prefersReducedMotion)
-        ),
-        block: "start",
-      });
-    }
-  };
-
-  useEffect(() => {
-    if (lastMessageId) {
-      scrollToMessage(lastMessageId);
-      instantScroll.current = false;
-    }
-  }, [lastMessageId]);
+  const resultsRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
@@ -117,12 +139,9 @@ export default function Chatbot() {
 
       if (history?.length) {
         setMessages(history);
-        // 돌아온 사용자는 마지막 대화부터 보게 한다.
-        instantScroll.current = true;
-        setLastMessageId(history[history.length - 1].id);
       }
     } catch {
-      // Start a fresh conversation when browser storage is unavailable.
+      // Start fresh when browser storage is unavailable.
     } finally {
       setHistoryReady(true);
     }
@@ -139,7 +158,7 @@ export default function Chatbot() {
         serializeChatHistory(messages)
       );
     } catch {
-      // Keep the current conversation available even when browser storage is unavailable.
+      // Keep the current results available even when browser storage is unavailable.
     }
   }, [historyReady, messages]);
 
@@ -153,15 +172,18 @@ export default function Chatbot() {
     try {
       const reply = await requestChatReply(message, history);
       const responseCreatedAt = Date.now();
-      const aiMessage: ChatHistoryMessage = {
-        id: (responseCreatedAt + 1).toString(),
-        ...reply,
-        isUser: false,
-        createdAt: responseCreatedAt,
-      };
 
-      setMessages((prev) => limitChatHistory([...prev, aiMessage]));
-      setLastMessageId(aiMessage.id);
+      setMessages((prev) =>
+        limitChatHistory([
+          ...prev,
+          {
+            id: (responseCreatedAt + 1).toString(),
+            ...reply,
+            isUser: false,
+            createdAt: responseCreatedAt,
+          },
+        ])
+      );
     } catch {
       setFailedMessage(message);
     } finally {
@@ -171,22 +193,26 @@ export default function Chatbot() {
 
   const handleSend = async (message: string) => {
     const createdAt = Date.now();
-    const userMessage: ChatHistoryMessage = {
-      id: createdAt.toString(),
-      content: message,
-      isUser: true,
-      createdAt,
-    };
 
-    setMessages((prev) => limitChatHistory([...prev, userMessage]));
-    setLastMessageId(userMessage.id);
+    setMessages((prev) =>
+      limitChatHistory([
+        ...prev,
+        { id: createdAt.toString(), content: message, isUser: true, createdAt },
+      ])
+    );
+    // 새 결과는 맨 위에 생기므로 결과 영역의 시작으로 올라간다.
+    resultsRef.current?.scrollIntoView({
+      behavior: getScrollBehavior(
+        Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      ),
+      block: "start",
+    });
     await requestReply(message, messages);
   };
 
   const handleClear = () => {
     setMessages([]);
     setFailedMessage(null);
-    setLastMessageId(null);
 
     try {
       window.localStorage.removeItem(CHAT_HISTORY_KEY);
@@ -195,74 +221,75 @@ export default function Chatbot() {
     }
   };
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex justify-end px-4 pt-3">
-        <button
-          type="button"
-          onClick={handleClear}
-          disabled={isLoading || messages.length === 0}
-          className="text-ink-light hover:text-ink focus-visible:ring-ink min-h-11 rounded px-2 text-xs underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          대화 지우기
-        </button>
-      </div>
-      {/* 채팅 메시지 영역. relative: 안쪽 sr-only(absolute) 요소가 여기에 묶여야 창 전체가 스크롤되지 않는다. */}
-      <div
-        role="log"
-        aria-label="대화 내용"
-        aria-busy={isLoading}
-        aria-relevant="additions"
-        className="relative min-h-0 flex-1 space-y-2 overflow-y-auto p-4"
-      >
-        {messages.length === 0 && !isLoading && (
-          <ChatWelcome onPrompt={handleSend} />
-        )}
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            ref={(el) => {
-              if (el) {
-                messageRefs.current.set(msg.id, el);
-              } else {
-                messageRefs.current.delete(msg.id);
-              }
-            }}
-          >
-            <ChatMessage
-              message={msg.content}
-              isUser={msg.isUser}
-              createdAt={msg.createdAt}
-              reply={msg.reply}
-              recommendations={msg.recommendations}
-            />
-          </div>
-        ))}
-        {failedMessage && !isLoading && (
-          <div
-            role="alert"
-            className="border-ink-light bg-paper mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
-          >
-            <p>답변을 불러오지 못했어요.</p>
-            <button
-              type="button"
-              // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.
-              onClick={() =>
-                void requestReply(failedMessage, messages.slice(0, -1))
-              }
-              className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink min-h-11 shrink-0 rounded-lg px-3 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-            >
-              다시 시도
-            </button>
-          </div>
-        )}
-        {isLoading && (
-          <ChatMessage message="" isUser={false} isLoading={true} />
-        )}
-      </div>
+  const turns = toTurns(messages);
 
-      {/* 입력 영역 */}
-      <ChatInput onSend={handleSend} submitting={isLoading} />
+  return (
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">
+      {/* 스크롤해도 검색창은 머리글 아래에 붙어 있다. */}
+      <div className="bg-paper sticky top-14 z-10 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6">
+        <ChatInput onSend={handleSend} submitting={isLoading} />
+      </div>
+      <ChatWelcome onPrompt={handleSend} submitting={isLoading} />
+
+      <section
+        ref={resultsRef}
+        aria-label="추천 결과"
+        aria-busy={isLoading}
+        className="scroll-mt-36"
+      >
+        {turns.map(({ question, answer }, index) => (
+          <article key={question.id} className="rise mt-10">
+            <h2 className="font-display text-ink-dark mb-3 text-2xl leading-normal break-words sm:text-3xl">
+              <span className="bg-accent box-decoration-clone px-1.5 py-0.5">
+                {question.content}
+              </span>
+            </h2>
+            {answer ? (
+              <ChatMessage
+                message={answer.content}
+                createdAt={answer.createdAt}
+                reply={answer.reply}
+                recommendations={answer.recommendations}
+              />
+            ) : index === 0 && isLoading ? (
+              <Skeleton />
+            ) : index === 0 && failedMessage ? (
+              <div
+                role="alert"
+                className="border-ink-dark bg-paper-light flex max-w-lg items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-sm"
+              >
+                <p>추천을 불러오지 못했어요.</p>
+                <button
+                  type="button"
+                  // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.
+                  onClick={() =>
+                    void requestReply(failedMessage, messages.slice(0, -1))
+                  }
+                  className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : (
+              <p className="text-ink-light text-sm">
+                답을 받지 못한 질문이에요.
+              </p>
+            )}
+          </article>
+        ))}
+        {turns.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={isLoading}
+            className="text-ink-light hover:text-ink-dark focus-visible:ring-ink mt-8 min-h-11 rounded px-2 text-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            찾은 기록 지우기
+          </button>
+        )}
+      </section>
+
+      <PopularVideos />
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import Chatbot, { getScrollBehavior, requestChatReply } from "./Chatbot";
+import Chatbot, {
+  getScrollBehavior,
+  requestChatReply,
+  toTurns,
+} from "./Chatbot";
 import { buildPrompt } from "./ChatWelcome";
 
 describe("Chatbot", () => {
@@ -22,12 +26,38 @@ describe("Chatbot", () => {
     expect(buildPrompt(null, null)).toContain("아무거나");
   });
 
-  it("exposes the conversation as a labelled log", () => {
+  it("labels the results region and fills the first screen with popular episodes", () => {
     const html = renderToStaticMarkup(<Chatbot />);
 
-    expect(html).toContain('role="log"');
-    expect(html).toContain('aria-label="대화 내용"');
+    expect(html).toContain('aria-label="추천 결과"');
     expect(html).toContain('aria-busy="false"');
+    expect(html).toContain("많이 찾는 편");
+    expect(html).toContain("https://www.youtube.com/watch?v=Bt5RoYOrkmY");
+  });
+
+  it("groups messages into question-answer turns, newest first", () => {
+    const message = (id: string, isUser: boolean) => ({
+      id,
+      content: id,
+      isUser,
+      createdAt: 1,
+    });
+    const turns = toTurns([
+      message("q1", true),
+      message("a1", false),
+      // 답을 못 받은 질문 뒤에 새 질문이 오면 답은 새 질문에 붙는다.
+      message("q2", true),
+      message("q3", true),
+      message("a3", false),
+    ]);
+
+    expect(
+      turns.map(({ question, answer }) => [question.id, answer?.id])
+    ).toEqual([
+      ["q3", "a3"],
+      ["q2", undefined],
+      ["q1", "a1"],
+    ]);
   });
 
   it("uses instant scrolling when reduced motion is requested", () => {

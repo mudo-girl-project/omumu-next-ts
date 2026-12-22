@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Logo from "./Logo";
 
 const moods = ["웃긴", "감동적인", "추격전", "가요제", "짧게 볼 만한"];
 const members = [
@@ -24,9 +23,14 @@ export function buildPrompt(mood: string | null, member: string | null) {
 
 interface ChatWelcomeProps {
   onPrompt: (prompt: string) => void;
+  submitting?: boolean;
 }
 
-export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
+/** 입력 없이 분위기와 멤버를 골라 바로 찾는다. */
+export default function ChatWelcome({
+  onPrompt,
+  submitting,
+}: ChatWelcomeProps) {
   const [mood, setMood] = useState<string | null>(null);
   const [member, setMember] = useState<string | null>(null);
 
@@ -36,11 +40,12 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
     selected: string | null,
     onSelect: (value: string | null) => void
   ) => (
-    <fieldset className="w-full">
-      <legend className="text-ink-light mb-2 text-xs font-medium">
+    <fieldset className="flex min-w-0 items-center gap-3">
+      <legend className="text-ink-light float-left w-12 shrink-0 text-xs font-bold">
         {label}
       </legend>
-      <div className="flex flex-wrap justify-center gap-2">
+      {/* 좁은 화면에서는 줄을 늘리지 않고 옆으로 민다. */}
+      <div className="-my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {options.map((option) => (
           <button
             key={option}
@@ -48,10 +53,10 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
             aria-pressed={selected === option}
             // 다시 누르면 선택을 푼다.
             onClick={() => onSelect(selected === option ? null : option)}
-            className={`focus-visible:ring-ink min-h-11 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none ${
+            className={`border-ink-dark focus-visible:ring-ink min-h-11 shrink-0 rounded-full border-2 px-4 text-sm font-bold transition-[background-color,transform] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:translate-y-0.5 motion-reduce:transition-none ${
               selected === option
-                ? "border-ink-dark bg-accent text-ink-dark"
-                : "border-ink-light bg-paper-light text-ink hover:bg-paper-dark"
+                ? "bg-accent text-ink-dark"
+                : "bg-paper-light text-ink hover:bg-paper-dark"
             }`}
           >
             {option}
@@ -62,28 +67,15 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
   );
 
   return (
-    <section
-      aria-labelledby="chat-welcome-title"
-      className="mx-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-6 px-2 py-8 text-center sm:px-6"
-    >
-      <div>
-        <Logo className="text-ink mx-auto mb-3 h-10 w-10" />
-        <h2
-          id="chat-welcome-title"
-          className="text-ink-dark text-2xl font-bold"
-        >
-          오늘은 어떤 무도를 볼까요?
-        </h2>
-        <p className="text-ink-light mt-2 text-sm leading-relaxed">
-          고르기만 해도 되고, 아래 입력창에 직접 써도 돼요.
-        </p>
-      </div>
+    <section aria-label="골라서 찾기" className="mt-4 flex flex-col gap-3">
       {chips("분위기", moods, mood, setMood)}
       {chips("멤버", members, member, setMember)}
       <button
         type="button"
-        onClick={() => onPrompt(buildPrompt(mood, member))}
-        className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink min-h-12 rounded-xl px-6 text-base font-bold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+        // 보내는 중에 또 누르면 같은 질문이 두 번 간다.
+        onClick={() => !submitting && onPrompt(buildPrompt(mood, member))}
+        aria-disabled={submitting}
+        className="sticker bg-accent text-ink-dark hover:bg-accent-light focus-visible:ring-ink mt-1 min-h-12 self-start rounded-xl px-5 text-base font-bold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none aria-disabled:opacity-60"
       >
         {mood || member ? "이걸로 추천 받기" : "아무거나 추천 받기"}
       </button>
