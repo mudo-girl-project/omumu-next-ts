@@ -129,6 +129,8 @@ export default function Chatbot() {
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
+  // 스크린리더용 안내. 이번에 찾은 것만 알린다: 저장된 기록을 불러올 때는 비워 둔다.
+  const [status, setStatus] = useState("");
   const resultsRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -168,10 +170,17 @@ export default function Chatbot() {
   ) => {
     setIsLoading(true);
     setFailedMessage(null);
+    setStatus("볼 만한 편을 고르고 있어요");
 
     try {
       const reply = await requestChatReply(message, history);
       const responseCreatedAt = Date.now();
+
+      setStatus(
+        reply.recommendations?.length
+          ? `추천 ${reply.recommendations.length}개를 찾았어요`
+          : "답변이 도착했어요"
+      );
 
       setMessages((prev) =>
         limitChatHistory([
@@ -186,6 +195,7 @@ export default function Chatbot() {
       );
     } catch {
       setFailedMessage(message);
+      setStatus("");
     } finally {
       setIsLoading(false);
     }
@@ -217,6 +227,7 @@ export default function Chatbot() {
   const handleClear = () => {
     setMessages([]);
     setFailedMessage(null);
+    setStatus("");
 
     try {
       window.localStorage.removeItem(CHAT_HISTORY_KEY);
@@ -226,7 +237,6 @@ export default function Chatbot() {
   };
 
   const turns = toTurns(messages);
-  const found = turns[0]?.answer?.recommendations?.length;
 
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">
@@ -235,6 +245,10 @@ export default function Chatbot() {
         <ChatInput onSend={handleSend} submitting={isLoading} />
       </div>
       <ChatWelcome onPrompt={handleSend} submitting={isLoading} />
+      {/* 항상 떠 있어야 내용이 바뀔 때 읽힌다. aria-busy 인 결과 구역 밖에 둔다. */}
+      <p role="status" className="sr-only">
+        {status}
+      </p>
 
       <section
         ref={resultsRef}
@@ -242,16 +256,6 @@ export default function Chatbot() {
         aria-busy={isLoading}
         className="scroll-mt-36"
       >
-        {/* 항상 떠 있어야 내용이 바뀔 때 스크린리더가 읽는다. */}
-        <p role="status" className="sr-only">
-          {isLoading
-            ? "볼 만한 편을 고르고 있어요"
-            : found
-              ? `추천 ${found}개를 찾았어요`
-              : turns[0]?.answer
-                ? "답변이 도착했어요"
-                : ""}
-        </p>
         {turns.map(({ question, answer }, index) => (
           <article key={question.id} className="rise mt-10">
             <h2 className="font-display text-ink-dark mb-3 text-2xl leading-normal break-words sm:text-3xl">
