@@ -43,6 +43,7 @@ describe("POST /api/videos", () => {
 
   it.each<Record<string, string>>([
     { origin: "https://evil.example", host: "localhost" },
+    { origin: "null", host: "localhost" },
     { "content-type": "text/plain" },
   ])("refuses a cross-site or non-JSON call: %o", async (headers) => {
     vi.mocked(findVideos).mockClear();

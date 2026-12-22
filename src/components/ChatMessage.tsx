@@ -111,11 +111,11 @@ export default function ChatMessage({
         });
     };
     const observer = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
         clearTimeout(dwell);
 
-        // 스크롤하며 스쳐 지나간 답변은 찾지 않는다.
-        if (entry.isIntersecting) {
+        // 스크롤하며 스쳐 지나간 답변은 찾지 않는다. 밀려서 한꺼번에 오면 마지막 상태만 본다.
+        if (entries.at(-1)?.isIntersecting) {
           dwell = setTimeout(lookUp, 500);
         }
       },

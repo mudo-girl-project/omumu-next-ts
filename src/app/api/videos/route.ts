@@ -11,7 +11,9 @@ export async function POST(request: NextRequest) {
 
   // 검색은 한도를 쓰므로 다른 사이트의 페이지가 대신 부르지 못하게 한다.
   if (
-    (origin && new URL(origin).host !== request.headers.get("host")) ||
+    (origin &&
+      (!URL.canParse(origin) ||
+        new URL(origin).host !== request.headers.get("host"))) ||
     !request.headers.get("content-type")?.includes("application/json")
   ) {
     return NextResponse.json(
