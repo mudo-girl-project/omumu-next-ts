@@ -167,4 +167,28 @@ describe("POST /api/chat", () => {
     expect(passed[0].content.startsWith("4:")).toBe(true);
     expect(passed.every((turn) => turn.content.length === 2000)).toBe(true);
   });
+
+  it("drops empty turns and unanswered questions so roles alternate", async () => {
+    mockRecommendation.mockResolvedValueOnce("추천 결과");
+
+    await POST(
+      request(
+        JSON.stringify({
+          message: "새 질문",
+          history: [
+            { isUser: true, content: "웃긴 거" },
+            { isUser: false, content: "  " },
+            { isUser: true, content: "감동적인 거" },
+            { isUser: false, content: "무한상사" },
+            { isUser: true, content: "답을 못 받은 질문" },
+          ],
+        })
+      )
+    );
+
+    expect(mockRecommendation).toHaveBeenCalledWith("새 질문", [
+      { isUser: true, content: "감동적인 거" },
+      { isUser: false, content: "무한상사" },
+    ]);
+  });
 });

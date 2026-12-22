@@ -153,6 +153,17 @@ describe("getVideoRecommendation", () => {
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
+  it("throws instead of returning an empty reply", async () => {
+    generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        reply: " ",
+        recommendations: [{ ...reply.recommendations[0], searchQuery: "" }],
+      }),
+    });
+
+    await expect(getVideoRecommendation("추천")).rejects.toThrow("empty reply");
+  });
+
   it("throws when the model returns an unexpected shape", async () => {
     generateContent.mockResolvedValueOnce({ text: "그냥 텍스트" });
 

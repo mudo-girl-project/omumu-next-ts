@@ -109,7 +109,11 @@ export function formatRecommendation({
   reply,
   recommendations,
 }: RecommendationReply): string {
-  const sections = recommendations.map((item, index) => {
+  // 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
+  const usable = recommendations.filter(
+    (item) => item.title.trim() && item.searchQuery.trim()
+  );
+  const sections = usable.map((item, index) => {
     // 마크다운 링크 텍스트·줄 구조를 깨는 문자를 제거한다.
     const clean = (value: string) => value.replace(/[\[\]\n\r]/g, " ").trim();
     const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(clean(item.searchQuery)).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`; // 괄호는 마크다운 링크를 끊는다
@@ -142,8 +146,7 @@ function isRetryable(error: unknown): boolean {
   };
   return (
     status === 429 ||
-    status === 500 ||
-    status === 503 ||
+    (typeof status === "number" && status >= 500) ||
     name === "AbortError" ||
     name === "TimeoutError"
   );
@@ -193,5 +196,12 @@ export async function getVideoRecommendation(
     throw new Error("Gemini returned an unexpected response shape");
   }
 
-  return formatRecommendation(parsed);
+  const markdown = formatRecommendation(parsed);
+
+  // 빈 답이 대화 기록에 저장되면 이후 요청이 계속 실패할 수 있다.
+  if (!markdown) {
+    throw new Error("Gemini returned an empty reply");
+  }
+
+  return markdown;
 }

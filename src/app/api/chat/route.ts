@@ -23,10 +23,19 @@ function parseHistory(value: unknown): ChatTurn[] | null {
     return null;
   }
 
-  const turns = value.slice(-MAX_HISTORY_TURNS).map((turn) => ({
-    isUser: turn.isUser as boolean,
-    content: (turn.content as string).slice(0, MAX_HISTORY_CHARS),
-  }));
+  const turns = value
+    .map((turn) => ({
+      isUser: turn.isUser as boolean,
+      content: (turn.content as string).slice(0, MAX_HISTORY_CHARS),
+    }))
+    // 빈 턴은 Gemini 가 거부할 수 있어 버린다.
+    .filter((turn) => turn.content.trim())
+    // 답을 받지 못한 질문 뒤에 새 질문이 오면 같은 역할이 이어진다. 마지막 것만 남긴다.
+    // 맨 끝 사용자 턴도 뺀다: 바로 뒤에 이번 메시지가 붙는다.
+    .filter(
+      (turn, index, all) => turn.isUser !== (all[index + 1]?.isUser ?? true)
+    )
+    .slice(-MAX_HISTORY_TURNS);
   // Gemini 대화는 사용자 차례로 시작해야 한다.
   const firstUser = turns.findIndex((turn) => turn.isUser);
 
