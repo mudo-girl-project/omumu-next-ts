@@ -70,6 +70,27 @@ describe("formatRecommendation", () => {
     ).toBe("무도 얘기만 할 수 있어요");
   });
 
+  it.each(["# 큰제목", "- 항목", "> 인용", "1. 첫째", "---"])(
+    "keeps a reason starting with %j from becoming another block",
+    (reason) => {
+      const markdown = formatRecommendation({
+        reply: "답",
+        recommendations: [
+          {
+            title: "특집\\",
+            members: [],
+            reason,
+            searchQuery: "무한도전 특집",
+          },
+        ],
+      });
+      const lines = markdown.split("\n").filter(Boolean);
+
+      expect(lines[1]).toMatch(/^### 1\. \[특집\]\(https:/);
+      expect(lines.slice(2).join("")).not.toMatch(/^(#|-|>|\d+\.)/);
+    }
+  );
+
   it("skips items whose title or query is empty once cleaned", () => {
     expect(
       formatRecommendation({

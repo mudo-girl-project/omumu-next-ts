@@ -193,7 +193,7 @@ export default function Chatbot() {
           대화 지우기
         </button>
       </div>
-      {/* 채팅 메시지 영역 */}
+      {/* 채팅 메시지 영역. relative: 안쪽 sr-only(absolute) 요소가 여기에 묶여야 창 전체가 스크롤되지 않는다. */}
       <div
         role="log"
         aria-label="대화 내용"

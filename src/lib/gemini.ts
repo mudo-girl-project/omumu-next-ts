@@ -109,7 +109,11 @@ export function parseRecommendationReply(
 }
 
 // 마크다운 링크 텍스트·줄 구조를 깨는 문자를 제거한다.
-const clean = (value: string) => value.replace(/[\[\]\n\r]/g, " ").trim();
+const clean = (value: string) => value.replace(/[\[\]\\\n\r]/g, " ").trim();
+
+// 문단 맨 앞의 제목·목록·인용·구분선 표시를 떼어 본문이 다른 블록으로 바뀌지 않게 한다.
+const plain = (value: string) =>
+  clean(value).replace(/^(?:[#>*+\-=_~`\s]+|\d+[.)]\s+)+/, "");
 
 /** 링크는 모델이 아니라 여기서 만든다: 지어낸 URL이 사용자에게 가지 않게 한다. */
 export function formatRecommendation({
@@ -127,7 +131,7 @@ export function formatRecommendation({
       );
       const lines = [
         `### ${index + 1}. [${clean(item.title)}](https://www.youtube.com/results?search_query=${query})`,
-        clean(item.reason),
+        plain(item.reason),
       ];
 
       if (item.members.length) {

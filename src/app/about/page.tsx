@@ -76,7 +76,7 @@ export default function About() {
           <h1 className="mt-6 text-3xl font-bold tracking-tight">오무무</h1>
           <p className="text-brown mt-4 leading-relaxed">
             밥 먹을 때 틀어둘 무한도전 편을 골라주는 채팅이에요. 보고 싶은
-            분위기나 좋아하는 멤버를 말하면 어울리는 편을 한두 개 추천하고,
+            분위기나 좋아하는 멤버를 말하면 어울리는 편을 몇 개 추천하고,
             유튜브에서 바로 찾을 수 있게 검색 링크를 붙여드려요.
           </p>
 
