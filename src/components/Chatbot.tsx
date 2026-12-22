@@ -12,8 +12,12 @@ import {
   type ChatHistoryMessage,
 } from "@/lib/chatHistory";
 
+// 서버로 보내는 이전 대화 수 (route.ts 의 MAX_HISTORY_TURNS 와 같다)
+const HISTORY_TURNS = 10;
+
 export async function requestChatReply(
   message: string,
+  history: ChatHistoryMessage[] = [],
   fetcher: typeof fetch = fetch
 ): Promise<string> {
   const response = await fetcher("/api/chat", {
@@ -21,7 +25,12 @@ export async function requestChatReply(
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({
+      message,
+      history: history
+        .slice(-HISTORY_TURNS)
+        .map(({ isUser, content }) => ({ isUser, content })),
+    }),
   });
   const data: unknown = await response.json();
 
@@ -112,12 +121,15 @@ export default function Chatbot() {
     }
   }, [historyReady, messages]);
 
-  const requestReply = async (message: string) => {
+  const requestReply = async (
+    message: string,
+    history: ChatHistoryMessage[]
+  ) => {
     setIsLoading(true);
     setFailedMessage(null);
 
     try {
-      const reply = await requestChatReply(message);
+      const reply = await requestChatReply(message, history);
       const responseCreatedAt = Date.now();
       const aiMessage: ChatHistoryMessage = {
         id: (responseCreatedAt + 1).toString(),
@@ -146,7 +158,7 @@ export default function Chatbot() {
 
     setMessages((prev) => limitChatHistory([...prev, userMessage]));
     setLastMessageId(userMessage.id);
-    await requestReply(message);
+    await requestReply(message, messages);
   };
 
   const handleClear = () => {
@@ -210,7 +222,10 @@ export default function Chatbot() {
             <p>답변을 불러오지 못했어요.</p>
             <button
               type="button"
-              onClick={() => void requestReply(failedMessage)}
+              // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.
+              onClick={() =>
+                void requestReply(failedMessage, messages.slice(0, -1))
+              }
               className="bg-brown text-ivory-light hover:bg-brown-dark focus-visible:ring-brown min-h-11 shrink-0 rounded-lg px-3 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               다시 시도
