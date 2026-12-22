@@ -83,6 +83,12 @@ body {
     background-color 150ms ease-out;
 }
 
+/* 그림자를 직접 쓰는 요소라 Tailwind 링(box-shadow)이 먹지 않는다. 포커스는 outline 으로 그린다. */
+.sticker:focus-visible {
+  outline: 3px solid var(--ink-dark);
+  outline-offset: 3px;
+}
+
 a.sticker:hover,
 button.sticker:hover:not(:disabled),
 article.sticker:hover {
@@ -118,6 +124,6 @@ button.sticker:active:not(:disabled) {
 
   .sticker:hover,
   .sticker:active {
-    transform: none;
+    transform: none !important;
   }
 }

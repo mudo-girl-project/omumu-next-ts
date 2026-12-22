@@ -45,7 +45,7 @@ export default function ChatWelcome({
         {label}
       </legend>
       {/* 좁은 화면에서는 줄을 늘리지 않고 옆으로 민다. */}
-      <div className="-my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-my-1 -ml-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pr-1 pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {options.map((option) => (
           <button
             key={option}

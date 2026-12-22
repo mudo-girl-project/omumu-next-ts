@@ -100,7 +100,7 @@ export function toTurns(messages: ChatHistoryMessage[]): Turn[] {
 
 function Skeleton() {
   return (
-    <div role="status" aria-live="polite">
+    <div>
       <p className="text-ink mb-4 text-base">볼 만한 편을 고르고 있어요</p>
       <div
         aria-hidden="true"
@@ -200,13 +200,17 @@ export default function Chatbot() {
         { id: createdAt.toString(), content: message, isUser: true, createdAt },
       ])
     );
-    // 새 결과는 맨 위에 생기므로 결과 영역의 시작으로 올라간다.
-    resultsRef.current?.scrollIntoView({
-      behavior: getScrollBehavior(
-        Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
-      ),
-      block: "start",
-    });
+    // 새 결과는 맨 위에 생기므로 결과 영역의 시작으로 올라간다. 질문이 그려진 뒤에 움직인다.
+    requestAnimationFrame(() =>
+      resultsRef.current?.scrollIntoView({
+        behavior: getScrollBehavior(
+          Boolean(
+            window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+          )
+        ),
+        block: "start",
+      })
+    );
     await requestReply(message, messages);
   };
 
@@ -222,6 +226,7 @@ export default function Chatbot() {
   };
 
   const turns = toTurns(messages);
+  const found = turns[0]?.answer?.recommendations?.length;
 
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">
@@ -237,6 +242,16 @@ export default function Chatbot() {
         aria-busy={isLoading}
         className="scroll-mt-36"
       >
+        {/* 항상 떠 있어야 내용이 바뀔 때 스크린리더가 읽는다. */}
+        <p role="status" className="sr-only">
+          {isLoading
+            ? "볼 만한 편을 고르고 있어요"
+            : found
+              ? `추천 ${found}개를 찾았어요`
+              : turns[0]?.answer
+                ? "답변이 도착했어요"
+                : ""}
+        </p>
         {turns.map(({ question, answer }, index) => (
           <article key={question.id} className="rise mt-10">
             <h2 className="font-display text-ink-dark mb-3 text-2xl leading-normal break-words sm:text-3xl">
