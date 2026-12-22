@@ -225,7 +225,7 @@ export default function Chatbot() {
         {failedMessage && !isLoading && (
           <div
             role="alert"
-            className="border-accent-light bg-paper mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+            className="border-ink-light bg-paper mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
           >
             <p>답변을 불러오지 못했어요.</p>
             <button

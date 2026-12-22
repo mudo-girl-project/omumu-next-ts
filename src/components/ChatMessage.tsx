@@ -54,7 +54,7 @@ export default function ChatMessage({
             role="status"
             aria-live="polite"
           >
-            <span className="text-ink-light animate-pulse text-sm motion-reduce:animate-none">
+            <span className="text-ink animate-pulse text-sm motion-reduce:animate-none">
               볼 만한 편을 고르고 있어요
             </span>
           </div>
@@ -119,7 +119,7 @@ export default function ChatMessage({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-ink hover:text-ink-dark focus-visible:ring-ink decoration-accent rounded underline decoration-2 underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    className="text-ink hover:text-ink-dark focus-visible:ring-ink rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     {children}
                     <span className="sr-only"> (새 창에서 열림)</span>

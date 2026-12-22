@@ -47,7 +47,7 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
           placeholder="어떤 무도 영상 볼까요?"
           aria-label="무한도전 영상 요청"
           aria-describedby="chat-input-hint"
-          className="border-ink-light/30 bg-paper text-ink placeholder:text-ink-light/60 focus:border-ink focus:ring-ink/20 block max-h-[120px] min-h-12 w-full resize-none rounded-xl border px-3 py-3 text-sm focus:ring-2 focus:outline-none sm:min-h-[52px] sm:px-4 sm:text-base"
+          className="border-ink-light bg-paper text-ink placeholder:text-ink-light focus:border-ink focus:ring-ink/20 block max-h-[120px] min-h-12 w-full resize-none rounded-xl border px-3 py-3 text-sm focus:ring-2 focus:outline-none sm:min-h-[52px] sm:px-4 sm:text-base"
           rows={1}
         />
         <div

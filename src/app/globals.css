@@ -68,6 +68,6 @@ body {
 
 /* 선택 영역 스타일 */
 ::selection {
-  background: var(--accent);
-  color: var(--ink-dark);
+  background: var(--ink);
+  color: var(--paper-light);
 }
