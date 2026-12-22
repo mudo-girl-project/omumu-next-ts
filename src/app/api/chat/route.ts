@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "메시지가 필요합니다." },
+      { error: "메시지를 입력해주세요." },
       { status: 400 }
     );
   }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   if (typeof message !== "string") {
     return NextResponse.json(
-      { error: "메시지가 필요합니다." },
+      { error: "메시지를 입력해주세요." },
       { status: 400 }
     );
   }
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 
   if (!normalizedMessage || normalizedMessage.length > 500) {
     return NextResponse.json(
-      { error: "메시지가 필요합니다." },
+      { error: "메시지를 입력해주세요." },
       { status: 400 }
     );
   }
@@ -79,14 +79,14 @@ export async function POST(request: NextRequest) {
 
   if (!history) {
     return NextResponse.json(
-      { error: "대화 기록 형식이 올바르지 않습니다." },
+      { error: "대화 기록을 읽지 못했어요." },
       { status: 400 }
     );
   }
 
   if (!process.env.GEMINI_API_KEY) {
     return NextResponse.json(
-      { error: "서비스 설정 오류입니다." },
+      { error: "지금은 추천을 할 수 없어요." },
       { status: 503 }
     );
   }
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("API 오류:", error);
     return NextResponse.json(
-      { error: "영상 추천을 가져오지 못했습니다. 잠시 후 다시 시도해주세요." },
+      { error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요." },
       { status: 502 }
     );
   }

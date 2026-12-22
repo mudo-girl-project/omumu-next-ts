@@ -61,7 +61,7 @@ describe("Chatbot", () => {
       "잠시 후 다시 시도해주세요."
     );
     await expect(requestChatReply("추천", [], malformed)).rejects.toThrow(
-      "올바르지 않은 응답입니다."
+      "답변을 읽지 못했어요."
     );
   });
 });
