@@ -55,11 +55,10 @@ describe("formatRecommendation", () => {
   it("builds the YouTube search link from the query instead of trusting a model URL", () => {
     const markdown = formatRecommendation(reply);
 
-    expect(markdown).toContain("### 1. 무한상사 야유회");
-    expect(markdown).toContain("- **출연** 유재석, 박명수");
     expect(markdown).toContain(
-      `(https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
+      `### 1. [무한상사 야유회](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
     );
+    expect(markdown).toContain("출연: 유재석, 박명수");
   });
 
   it("returns only the reply when there is nothing to recommend", () => {
@@ -69,6 +68,52 @@ describe("formatRecommendation", () => {
         recommendations: [],
       })
     ).toBe("무도 얘기만 할 수 있어요");
+  });
+
+  it.each(["# 큰제목", "- 항목", "> 인용", "1. 첫째", "---"])(
+    "keeps a reason starting with %j from becoming another block",
+    (reason) => {
+      const markdown = formatRecommendation({
+        reply: "답",
+        recommendations: [
+          {
+            title: "특집\\",
+            members: [],
+            reason,
+            searchQuery: "무한도전 특집",
+          },
+        ],
+      });
+      const lines = markdown.split("\n").filter(Boolean);
+
+      expect(lines[1]).toMatch(/^### 1\. \[특집\]\(https:/);
+      expect(lines.slice(2).join("")).not.toMatch(/^(#|-|>|\d+\.)/);
+    }
+  );
+
+  it.each(["**유재석**이 중심이라 좋아요.", "-10도 추위에서 찍은 편이에요."])(
+    "leaves an ordinary reason like %j untouched",
+    (reason) => {
+      const markdown = formatRecommendation({
+        reply: "답",
+        recommendations: [
+          { title: "특집", members: [], reason, searchQuery: "무한도전 특집" },
+        ],
+      });
+
+      expect(markdown.split("\n\n")[2]).toBe(reason);
+    }
+  );
+
+  it("skips items whose title or query is empty once cleaned", () => {
+    expect(
+      formatRecommendation({
+        reply: "답",
+        recommendations: [
+          { title: "특집", members: [], reason: "이유", searchQuery: "[]" },
+        ],
+      })
+    ).toBe("답");
   });
 
   it("keeps model text from breaking out of the markdown link", () => {
@@ -86,7 +131,7 @@ describe("formatRecommendation", () => {
 
     expect(markdown).not.toContain("](https://evil.example)");
     expect(markdown).not.toContain("\n# 제목");
-    expect(markdown).not.toContain("**출연**");
+    expect(markdown).not.toContain("출연:");
     expect(markdown).toContain(
       "search_query=%EB%AC%B4%ED%95%9C%EB%8F%84%EC%A0%84%20a%26b%29%20%20x)"
     );

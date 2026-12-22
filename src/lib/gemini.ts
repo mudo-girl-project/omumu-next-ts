@@ -33,11 +33,15 @@ const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영�
 - 회차 번호, 방영 날짜, 시청률처럼 틀리기 쉬운 숫자는 쓰지 않습니다. 방영 연도는 확실할 때만 title 뒤에 괄호로 붙입니다.
 - URL은 절대 만들지 않습니다. 링크는 시스템이 searchQuery로 직접 만듭니다.
 - members에는 그 에피소드에서 실제로 비중 있게 나온 사람만 넣습니다. 출연 시기를 지킵니다
-  (예: 전진 2008~2009, 길 2009~2014, 노홍철 ~2014, 정형돈 ~2015, 광희 2015~2017, 양세형·조세호 2017~2018).
+  (예: 하하 2008~2010 공백, 전진 2008~2009, 길 2009~2014, 노홍철 ~2014, 정형돈 ~2015, 광희 2015~2017, 양세형·조세호 2017~2018).
 - 사용자가 말한 에피소드가 실제로 없거나 헷갈리면, 지어내지 말고 reply에서 솔직히 말한 뒤 비슷한 실제 에피소드를 추천합니다.
 
+## 말투
+- reply와 reason 모두 해요체 존댓말로 담백하게 씁니다. 반말은 쓰지 않습니다. "레전드", "배꼽 빠지는", "폭발하는", "꿀잼" 같은 과장된 수식어와 느낌표 남발을 피합니다.
+- 출연자는 이름만 씁니다("유재석 씨", "유재석 님"이 아니라 "유재석").
+
 ## 출력 필드
-- reply: 사용자 말에 대한 짧고 친근한 한국어 답변(1~3문장, 이모지 적당히). 추천 목록 내용을 반복하지 않습니다.
+- reply: 사용자 말에 대한 짧은 한국어 답변(1~2문장, 해요체, 이모지는 많아야 하나). 추천 목록 내용을 반복하지 않습니다.
 - recommendations: 추천 목록. 무한도전과 무관한 질문이거나 되물어야 할 때는 빈 배열로 두고 reply에서 안내합니다.
   - title: 흔히 불리는 특집·에피소드 이름
   - members: 주요 출연진
@@ -104,33 +108,42 @@ export function parseRecommendationReply(
   }
 }
 
+// 마크다운 링크 텍스트·줄 구조를 깨는 문자를 제거한다.
+const clean = (value: string) => value.replace(/[\[\]\\\n\r]/g, " ").trim();
+
+// 문단 맨 앞의 제목·목록·인용·구분선 표시를 떼어 본문이 다른 블록으로 바뀌지 않게 한다.
+const plain = (value: string) =>
+  clean(value).replace(
+    // 표시 뒤에 공백이 있을 때만 블록이 되므로 "**굵게**", "-10도" 같은 본문은 건드리지 않는다.
+    /^(?:\s+|#{1,6}\s+|[-*+]\s+|>\s*|\d+[.)](?:\s+|$)|[-*_=~`]{3,}\s*)+/,
+    ""
+  );
+
 /** 링크는 모델이 아니라 여기서 만든다: 지어낸 URL이 사용자에게 가지 않게 한다. */
 export function formatRecommendation({
   reply,
   recommendations,
 }: RecommendationReply): string {
-  // 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
-  const usable = recommendations.filter(
-    (item) => item.title.trim() && item.searchQuery.trim()
-  );
-  const sections = usable.map((item, index) => {
-    // 마크다운 링크 텍스트·줄 구조를 깨는 문자를 제거한다.
-    const clean = (value: string) => value.replace(/[\[\]\n\r]/g, " ").trim();
-    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(clean(item.searchQuery)).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}`; // 괄호는 마크다운 링크를 끊는다
-    const lines = [`### ${index + 1}. ${clean(item.title)}`];
+  const sections = recommendations
+    // 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
+    .filter((item) => clean(item.title) && clean(item.searchQuery))
+    .map((item, index) => {
+      // 괄호는 encodeURIComponent 가 남겨 두는데, 마크다운 링크를 끊는다.
+      const query = encodeURIComponent(clean(item.searchQuery)).replace(
+        /[()]/g,
+        (c) => (c === "(" ? "%28" : "%29")
+      );
+      const lines = [
+        `### ${index + 1}. [${clean(item.title)}](https://www.youtube.com/results?search_query=${query})`,
+        plain(item.reason),
+      ];
 
-    if (item.members.length) {
-      lines.push(`- **출연** ${item.members.map(clean).join(", ")}`);
-    }
+      if (item.members.length) {
+        lines.push(`출연: ${item.members.map(clean).join(", ")}`);
+      }
 
-    lines.push(
-      `- **추천 이유** ${clean(item.reason)}`,
-      "",
-      `[▶ 유튜브에서 찾아보기](${url})`
-    );
-
-    return lines.join("\n");
-  });
+      return lines.filter(Boolean).join("\n\n");
+    });
 
   return [reply.trim(), ...sections].filter(Boolean).join("\n\n");
 }

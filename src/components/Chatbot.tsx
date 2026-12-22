@@ -41,7 +41,7 @@ export async function requestChatReply(
         "error" in data &&
         typeof data.error === "string"
         ? data.error
-        : "오류가 발생했습니다."
+        : "답변을 불러오지 못했어요."
     );
   }
 
@@ -51,7 +51,7 @@ export async function requestChatReply(
     !("response" in data) ||
     typeof data.response !== "string"
   ) {
-    throw new Error("올바르지 않은 응답입니다.");
+    throw new Error("답변을 읽지 못했어요.");
   }
 
   return data.response;
@@ -70,6 +70,8 @@ export default function Chatbot() {
   const [lastMessageId, setLastMessageId] = useState<string | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
   const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  // 저장된 대화를 복원할 때는 애니메이션 없이 마지막 대화로 바로 간다.
+  const instantScroll = useRef(false);
 
   const scrollToMessage = (messageId: string) => {
     const messageEl = messageRefs.current.get(messageId);
@@ -78,7 +80,9 @@ export default function Chatbot() {
         "(prefers-reduced-motion: reduce)"
       ).matches;
       messageEl.scrollIntoView({
-        behavior: getScrollBehavior(Boolean(prefersReducedMotion)),
+        behavior: getScrollBehavior(
+          instantScroll.current || Boolean(prefersReducedMotion)
+        ),
         block: "start",
       });
     }
@@ -87,6 +91,7 @@ export default function Chatbot() {
   useEffect(() => {
     if (lastMessageId) {
       scrollToMessage(lastMessageId);
+      instantScroll.current = false;
     }
   }, [lastMessageId]);
 
@@ -98,6 +103,9 @@ export default function Chatbot() {
 
       if (history?.length) {
         setMessages(history);
+        // 돌아온 사용자는 마지막 대화부터 보게 한다.
+        instantScroll.current = true;
+        setLastMessageId(history[history.length - 1].id);
       }
     } catch {
       // Start a fresh conversation when browser storage is unavailable.
@@ -174,7 +182,7 @@ export default function Chatbot() {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex justify-end px-4 pt-3">
         <button
           type="button"
@@ -185,13 +193,13 @@ export default function Chatbot() {
           대화 지우기
         </button>
       </div>
-      {/* 채팅 메시지 영역 */}
+      {/* 채팅 메시지 영역. relative: 안쪽 sr-only(absolute) 요소가 여기에 묶여야 창 전체가 스크롤되지 않는다. */}
       <div
         role="log"
         aria-label="대화 내용"
         aria-busy={isLoading}
         aria-relevant="additions"
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4"
+        className="relative min-h-0 flex-1 space-y-2 overflow-y-auto p-4"
       >
         {messages.length === 0 && !isLoading && (
           <ChatWelcome onPrompt={handleSend} />

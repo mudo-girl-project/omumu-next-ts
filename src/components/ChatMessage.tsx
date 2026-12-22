@@ -54,22 +54,8 @@ export default function ChatMessage({
             role="status"
             aria-live="polite"
           >
-            <div className="flex gap-1">
-              <span
-                className="bg-brown-light h-2 w-2 animate-bounce rounded-full motion-reduce:animate-none"
-                style={{ animationDelay: "0ms" }}
-              />
-              <span
-                className="bg-brown-light h-2 w-2 animate-bounce rounded-full motion-reduce:animate-none"
-                style={{ animationDelay: "150ms" }}
-              />
-              <span
-                className="bg-brown-light h-2 w-2 animate-bounce rounded-full motion-reduce:animate-none"
-                style={{ animationDelay: "300ms" }}
-              />
-            </div>
-            <span className="text-brown-light text-sm">
-              추천 영상을 찾고 있어요...
+            <span className="text-brown-light animate-pulse text-sm motion-reduce:animate-none">
+              볼 만한 편을 고르고 있어요
             </span>
           </div>
         ) : isUser ? (
@@ -93,7 +79,7 @@ export default function ChatMessage({
                   </h2>
                 ),
                 h3: ({ children }) => (
-                  <h3 className="text-brown-dark mt-2 mb-1 text-sm font-semibold">
+                  <h3 className="text-brown-dark mt-4 mb-1 text-sm font-semibold">
                     {children}
                   </h3>
                 ),
@@ -133,12 +119,7 @@ export default function ChatMessage({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={
-                      // 서버가 만든 유튜브 검색 링크는 누르기 쉬운 버튼으로 보여준다.
-                      href?.startsWith("https://www.youtube.com/results")
-                        ? "bg-brown text-ivory-light hover:bg-brown-dark focus-visible:ring-brown my-1 inline-flex min-h-11 items-center rounded-full px-4 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                        : "text-brown hover:text-brown-dark focus-visible:ring-brown rounded underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                    }
+                    className="text-brown hover:text-brown-dark focus-visible:ring-brown rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     {children}
                     <span className="sr-only"> (새 창에서 열림)</span>

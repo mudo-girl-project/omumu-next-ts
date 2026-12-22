@@ -106,7 +106,7 @@ describe("POST /api/chat", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({
-      error: "영상 추천을 가져오지 못했습니다. 잠시 후 다시 시도해주세요.",
+      error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
     });
   });
 

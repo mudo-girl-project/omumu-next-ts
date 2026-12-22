@@ -7,7 +7,8 @@ describe("Home", () => {
     const html = renderToStaticMarkup(<Home />);
     const navigation = html.match(/<nav[^>]*>/)?.[0];
 
-    expect(html).toContain("min-h-dvh");
+    // 높이가 고정돼야 대화 영역만 스크롤되고 입력창이 화면에 남는다.
+    expect(html).toMatch(/<main class="[^"]*(?<!min-)h-dvh/);
     expect(navigation).toBeDefined();
     expect(navigation).not.toContain("hidden");
     expect(html).toContain('aria-hidden="true"');
