@@ -43,8 +43,8 @@ export default function ChatMessage({
       <div
         className={`max-w-[80%] rounded-2xl px-4 py-3 ${
           isUser
-            ? "bg-brown text-ivory-light rounded-br-md"
-            : "bg-ivory-dark text-brown-dark rounded-bl-md"
+            ? "bg-accent text-ink-dark rounded-br-md"
+            : "bg-paper-dark text-ink-dark rounded-bl-md"
         }`}
       >
         <span className="sr-only">{isUser ? "사용자:" : "오무무:"}</span>
@@ -54,7 +54,7 @@ export default function ChatMessage({
             role="status"
             aria-live="polite"
           >
-            <span className="text-brown-light animate-pulse text-sm motion-reduce:animate-none">
+            <span className="text-ink-light animate-pulse text-sm motion-reduce:animate-none">
               볼 만한 편을 고르고 있어요
             </span>
           </div>
@@ -63,23 +63,23 @@ export default function ChatMessage({
             {message}
           </div>
         ) : (
-          <div className="text-brown-dark text-sm leading-relaxed">
+          <div className="text-ink-dark text-sm leading-relaxed">
             <ReactMarkdown
               remarkPlugins={[remarkBreaks]}
               components={{
                 // 제목 스타일링
                 h1: ({ children }) => (
-                  <h1 className="text-brown-dark mt-3 mb-2 text-base font-bold">
+                  <h1 className="text-ink-dark mt-3 mb-2 text-base font-bold">
                     {children}
                   </h1>
                 ),
                 h2: ({ children }) => (
-                  <h2 className="text-brown-dark mt-2 mb-1.5 text-sm font-bold">
+                  <h2 className="text-ink-dark mt-2 mb-1.5 text-sm font-bold">
                     {children}
                   </h2>
                 ),
                 h3: ({ children }) => (
-                  <h3 className="text-brown-dark mt-4 mb-1 text-sm font-semibold">
+                  <h3 className="text-ink-dark mt-4 mb-1 text-sm font-semibold">
                     {children}
                   </h3>
                 ),
@@ -89,7 +89,7 @@ export default function ChatMessage({
                 ),
                 // 강조 (굵은 글씨)
                 strong: ({ children }) => (
-                  <strong className="text-brown font-bold">{children}</strong>
+                  <strong className="text-ink font-bold">{children}</strong>
                 ),
                 // 기울임
                 em: ({ children }) => <em className="italic">{children}</em>,
@@ -106,10 +106,10 @@ export default function ChatMessage({
                 ),
                 li: ({ children }) => <li>{children}</li>,
                 // 수평선
-                hr: () => <hr className="border-brown-light/30 my-3" />,
+                hr: () => <hr className="border-ink-light/30 my-3" />,
                 // 코드 (인라인)
                 code: ({ children }) => (
-                  <code className="bg-brown-light/20 rounded px-1 py-0.5 font-mono text-xs">
+                  <code className="bg-ink-light/20 rounded px-1 py-0.5 font-mono text-xs">
                     {children}
                   </code>
                 ),
@@ -119,7 +119,7 @@ export default function ChatMessage({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brown hover:text-brown-dark focus-visible:ring-brown rounded underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    className="text-ink hover:text-ink-dark focus-visible:ring-ink decoration-accent rounded underline decoration-2 underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     {children}
                     <span className="sr-only"> (새 창에서 열림)</span>
@@ -127,7 +127,7 @@ export default function ChatMessage({
                 ),
                 // 인용구
                 blockquote: ({ children }) => (
-                  <blockquote className="border-brown-light/50 my-2 border-l-4 pl-3 italic">
+                  <blockquote className="border-ink-light/50 my-2 border-l-4 pl-3 italic">
                     {children}
                   </blockquote>
                 ),
@@ -149,7 +149,7 @@ export default function ChatMessage({
                     )
                   )
                 }
-                className="text-brown hover:text-brown-dark focus-visible:ring-brown -mr-2 inline-flex min-h-11 items-center rounded px-2 underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                className="text-ink hover:text-ink-dark focus-visible:ring-ink -mr-2 inline-flex min-h-11 items-center rounded px-2 underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
                 답변 복사
               </button>
@@ -157,7 +157,7 @@ export default function ChatMessage({
             {typeof createdAt === "number" && time && (
               <time
                 dateTime={new Date(createdAt).toISOString()}
-                className={isUser ? "text-ivory-dark" : "text-brown"}
+                className={isUser ? "text-ink-dark" : "text-ink"}
               >
                 {time}
               </time>

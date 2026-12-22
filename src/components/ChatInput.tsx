@@ -36,7 +36,7 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-ivory-light border-ivory-dark flex shrink-0 items-start gap-2 border-t p-3 sm:gap-3 sm:p-4"
+      className="bg-paper-light border-paper-dark flex shrink-0 items-start gap-2 border-t p-3 sm:gap-3 sm:p-4"
     >
       <div className="min-w-0 flex-1">
         <textarea
@@ -47,12 +47,12 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
           placeholder="어떤 무도 영상 볼까요?"
           aria-label="무한도전 영상 요청"
           aria-describedby="chat-input-hint"
-          className="border-brown-light/30 bg-ivory text-brown placeholder:text-brown-light/60 focus:border-brown focus:ring-brown/20 block max-h-[120px] min-h-12 w-full resize-none rounded-xl border px-3 py-3 text-sm focus:ring-2 focus:outline-none sm:min-h-[52px] sm:px-4 sm:text-base"
+          className="border-ink-light/30 bg-paper text-ink placeholder:text-ink-light/60 focus:border-ink focus:ring-ink/20 block max-h-[120px] min-h-12 w-full resize-none rounded-xl border px-3 py-3 text-sm focus:ring-2 focus:outline-none sm:min-h-[52px] sm:px-4 sm:text-base"
           rows={1}
         />
         <div
           id="chat-input-hint"
-          className="text-brown-light mt-1.5 flex min-h-4 justify-between gap-2 px-1 text-xs"
+          className="text-ink-light mt-1.5 flex min-h-4 justify-between gap-2 px-1 text-xs"
         >
           <span className="sr-only sm:not-sr-only">
             Enter 전송 · Shift+Enter 줄바꿈
@@ -66,7 +66,7 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
         type="submit"
         aria-label="메시지 보내기"
         disabled={!input.trim() || submitting}
-        className="bg-brown text-ivory-light hover:bg-brown-dark focus-visible:ring-brown flex min-h-12 items-center gap-2 rounded-xl px-4 py-3 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[52px] sm:px-6"
+        className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink flex min-h-12 items-center gap-2 rounded-xl px-4 py-3 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[52px] sm:px-6"
       >
         <svg
           aria-hidden="true"

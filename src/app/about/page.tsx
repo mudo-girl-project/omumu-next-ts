@@ -53,7 +53,7 @@ const notes = [
 ];
 
 const linkClass =
-  "text-brown hover:text-brown-dark focus-visible:ring-brown rounded font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
+  "text-ink hover:text-ink-dark focus-visible:ring-ink rounded font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
 
 export default function About() {
   return (
@@ -64,7 +64,7 @@ export default function About() {
           __html: JSON.stringify(aboutPageSchema),
         }}
       />
-      <main className="bg-ivory text-brown-dark min-h-dvh px-5 py-10 sm:py-16">
+      <main className="bg-paper text-ink-dark min-h-dvh px-5 py-10 sm:py-16">
         <div className="mx-auto max-w-xl">
           <Link
             href="/"
@@ -74,7 +74,7 @@ export default function About() {
           </Link>
 
           <h1 className="mt-6 text-3xl font-bold tracking-tight">오무무</h1>
-          <p className="text-brown mt-4 leading-relaxed">
+          <p className="text-ink mt-4 leading-relaxed">
             밥 먹을 때 틀어둘 무한도전 편을 골라주는 채팅이에요. 보고 싶은
             분위기나 좋아하는 멤버를 말하면 어울리는 편을 몇 개 추천하고,
             유튜브에서 바로 찾을 수 있게 검색 링크를 붙여드려요.
@@ -84,7 +84,7 @@ export default function About() {
             <h2 id="about-examples" className="text-lg font-bold">
               이렇게 물어보세요
             </h2>
-            <ul className="text-brown border-brown-light/30 mt-3 space-y-2 border-l-2 pl-4">
+            <ul className="text-ink border-ink-light/30 mt-3 space-y-2 border-l-2 pl-4">
               {examples.map((example) => (
                 <li key={example}>{example}</li>
               ))}
@@ -99,9 +99,7 @@ export default function About() {
               {notes.map((note) => (
                 <div key={note.title}>
                   <dt className="font-semibold">{note.title}</dt>
-                  <dd className="text-brown mt-1 leading-relaxed">
-                    {note.body}
-                  </dd>
+                  <dd className="text-ink mt-1 leading-relaxed">{note.body}</dd>
                 </div>
               ))}
             </dl>

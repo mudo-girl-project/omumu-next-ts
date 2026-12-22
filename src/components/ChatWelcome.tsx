@@ -17,11 +17,11 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
       aria-labelledby="chat-welcome-title"
       className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-2 py-8 text-center sm:px-6"
     >
-      <Logo className="text-brown mb-3 h-10 w-10" />
-      <h2 id="chat-welcome-title" className="text-brown-dark text-xl font-bold">
+      <Logo className="text-ink mb-3 h-10 w-10" />
+      <h2 id="chat-welcome-title" className="text-ink-dark text-xl font-bold">
         오늘은 어떤 무도를 볼까요?
       </h2>
-      <p className="text-brown-light mt-2 text-sm leading-relaxed">
+      <p className="text-ink-light mt-2 text-sm leading-relaxed">
         보고 싶은 분위기를 말하거나 추천 질문을 골라보세요.
       </p>
       <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
@@ -30,7 +30,7 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
             key={prompt}
             type="button"
             onClick={() => onPrompt(prompt)}
-            className="border-brown-light/30 bg-ivory hover:border-brown hover:bg-ivory-dark focus-visible:ring-brown min-h-11 rounded-xl border px-4 py-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="border-ink-light/30 bg-paper hover:border-ink hover:bg-paper-dark focus-visible:ring-ink min-h-11 rounded-xl border px-4 py-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             {prompt}
           </button>

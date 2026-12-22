@@ -188,7 +188,7 @@ export default function Chatbot() {
           type="button"
           onClick={handleClear}
           disabled={isLoading || messages.length === 0}
-          className="text-brown-light hover:text-brown focus-visible:ring-brown min-h-11 rounded px-2 text-xs underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-ink-light hover:text-ink focus-visible:ring-ink min-h-11 rounded px-2 text-xs underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           대화 지우기
         </button>
@@ -225,7 +225,7 @@ export default function Chatbot() {
         {failedMessage && !isLoading && (
           <div
             role="alert"
-            className="border-accent-light bg-ivory mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+            className="border-accent-light bg-paper mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
           >
             <p>답변을 불러오지 못했어요.</p>
             <button
@@ -234,7 +234,7 @@ export default function Chatbot() {
               onClick={() =>
                 void requestReply(failedMessage, messages.slice(0, -1))
               }
-              className="bg-brown text-ivory-light hover:bg-brown-dark focus-visible:ring-brown min-h-11 shrink-0 rounded-lg px-3 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              className="bg-ink text-paper-light hover:bg-ink-dark focus-visible:ring-ink min-h-11 shrink-0 rounded-lg px-3 font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               다시 시도
             </button>

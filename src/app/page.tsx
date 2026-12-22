@@ -4,35 +4,35 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="bg-ivory flex h-dvh flex-col overflow-hidden">
-      <header className="bg-brown text-ivory-light border-brown-dark shrink-0 border-b px-4 py-2.5 sm:px-6">
+    <main className="bg-paper flex h-dvh flex-col overflow-hidden">
+      <header className="bg-ink text-paper-light border-ink-dark shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
           <Link
             href="/"
             aria-label="오무무 홈"
-            className="focus-visible:ring-ivory-light focus-visible:ring-offset-brown flex min-h-11 items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="focus-visible:ring-paper-light focus-visible:ring-offset-ink flex min-h-11 items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            <span className="bg-ivory-light text-brown flex h-10 w-10 items-center justify-center rounded-full">
+            <span className="bg-accent text-ink-dark flex h-10 w-10 items-center justify-center rounded-full">
               <Logo className="h-6 w-6" />
             </span>
             <div>
               <h1 className="text-lg font-bold tracking-tight sm:text-xl">
                 오무무
               </h1>
-              <p className="text-ivory-dark text-[11px] sm:text-xs">
+              <p className="text-paper-dark text-[11px] sm:text-xs">
                 무한도전 영상 추천 AI
               </p>
             </div>
           </Link>
 
           <div className="ml-auto flex items-center gap-3 sm:gap-5">
-            <p className="text-ivory-dark hidden text-sm md:block">
+            <p className="text-paper-dark hidden text-sm md:block">
               밥 먹으면서 볼 무도, AI가 찾아드려요
             </p>
             <nav aria-label="주요 메뉴">
               <Link
                 href="/about"
-                className="text-ivory-dark hover:bg-brown-dark hover:text-ivory-light focus-visible:ring-ivory-light focus-visible:ring-offset-brown inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:px-3"
+                className="text-paper-dark hover:bg-ink-dark hover:text-paper-light focus-visible:ring-paper-light focus-visible:ring-offset-ink inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:px-3"
               >
                 소개
               </Link>
@@ -42,12 +42,12 @@ export default function Home() {
       </header>
 
       <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col sm:p-4">
-        <div className="bg-ivory-light sm:ring-brown/10 flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl sm:shadow-xl sm:ring-1">
+        <div className="bg-paper-light sm:ring-ink/10 flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-2xl sm:shadow-xl sm:ring-1">
           <Chatbot />
         </div>
       </div>
 
-      <footer className="bg-brown-dark text-ivory-dark shrink-0 px-4 py-2 text-center text-xs">
+      <footer className="bg-ink-dark text-paper-dark shrink-0 px-4 py-2 text-center text-xs">
         <p>AI가 고른 추천이라 틀릴 수 있어요 · Google Gemini</p>
       </footer>
     </main>

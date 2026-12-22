@@ -138,11 +138,12 @@ fix(api): validate request body in /api/chat route
 
 ## 컬러 팔레트
 
-| 색상        | Hex       | 용도              |
-| ----------- | --------- | ----------------- |
-| Ivory       | `#E8E4DE` | 메인 배경         |
-| Ivory Light | `#F2F0EB` | 밝은 배경         |
-| Ivory Dark  | `#D9D4CC` | 테두리, 음영      |
-| Brown       | `#4A4039` | 메인 텍스트, 버튼 |
-| Brown Light | `#6B5D52` | 보조 텍스트       |
-| Brown Dark  | `#352E28` | 강조, 푸터        |
+| 이름        | Hex       | 용도                       |
+| ----------- | --------- | -------------------------- |
+| Paper       | `#F3F3F1` | 페이지 배경                |
+| Paper Light | `#FFFFFF` | 카드, 입력창               |
+| Paper Dark  | `#E4E4E0` | 답변 말풍선, 테두리        |
+| Ink         | `#1A1A1A` | 글자, 머리글, 버튼         |
+| Ink Light   | `#5C5C58` | 보조 글자                  |
+| Ink Dark    | `#000000` | 강조, 푸터                 |
+| Accent      | `#FFD400` | 내 말풍선, 로고, 링크 밑줄 |
