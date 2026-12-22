@@ -77,12 +77,10 @@ export default function ChatMessage({
       return;
     }
 
-    // 화면에 들어온 답변만, 한 번만 찾는다. 검색 한 번이 하루 한도의 1%다.
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) {
-        return;
-      }
+    let dwell: ReturnType<typeof setTimeout> | undefined;
 
+    // 화면에 들어와 잠깐 머문 답변만, 한 번만 찾는다. 검색 한 번이 하루 한도의 1%다.
+    const lookUp = () => {
       observer.disconnect();
       fetch("/api/videos", {
         method: "POST",
@@ -111,11 +109,26 @@ export default function ChatMessage({
         .catch(() => {
           // 미리보기는 덤이다. 실패해도 글의 링크는 그대로 쓸 수 있다.
         });
-    });
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        clearTimeout(dwell);
+
+        // 스크롤하며 스쳐 지나간 답변은 찾지 않는다.
+        if (entry.isIntersecting) {
+          dwell = setTimeout(lookUp, 500);
+        }
+      },
+      // 위의 머리글과 아래 입력창에 가린 부분은 보이는 것으로 치지 않는다.
+      { rootMargin: "-96px 0px -160px 0px" }
+    );
 
     observer.observe(root);
 
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(dwell);
+      observer.disconnect();
+    };
   }, [message, recommendations]);
   const previews = recommendations?.filter((card) => card.video) ?? [];
 

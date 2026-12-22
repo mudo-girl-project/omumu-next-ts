@@ -8,9 +8,13 @@ vi.mock("@/lib/youtube", () => ({
 import { POST } from "./route";
 import { findVideos } from "@/lib/youtube";
 
-const post = (body: string) =>
+const post = (body: string, headers: Record<string, string> = {}) =>
   POST(
-    new NextRequest("http://localhost/api/videos", { method: "POST", body })
+    new NextRequest("http://localhost/api/videos", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body,
+    })
   );
 
 describe("POST /api/videos", () => {
@@ -35,5 +39,24 @@ describe("POST /api/videos", () => {
 
     expect((await post(body)).status).toBe(400);
     expect(findVideos).not.toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([
+    { origin: "https://evil.example", host: "localhost" },
+    { "content-type": "text/plain" },
+  ])("refuses a cross-site or non-JSON call: %o", async (headers) => {
+    vi.mocked(findVideos).mockClear();
+
+    expect((await post('{"queries":["a"]}', headers)).status).toBe(403);
+    expect(findVideos).not.toHaveBeenCalled();
+  });
+
+  it("accepts a call from its own origin", async () => {
+    const response = await post('{"queries":["a"]}', {
+      origin: "http://localhost",
+      host: "localhost",
+    });
+
+    expect(response.status).toBe(200);
   });
 });
