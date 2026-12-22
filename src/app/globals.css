@@ -1,20 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  /* 바탕: 옅은 회색 페이지 위에 흰 카드 */
-  --paper: #f3f3f1;
-  --paper-light: #ffffff;
-  --paper-dark: #e4e4e0;
+  color-scheme: dark;
 
-  /* 글자와 머리글: 검정 */
-  --ink: #1a1a1a;
-  --ink-light: #5c5c58;
-  --ink-dark: #000000;
+  /* 바탕: 검정에 가까운 회색. light 가 카드, dark 가 테두리·뼈대 */
+  --paper: #151515;
+  --paper-light: #222222;
+  --paper-dark: #333333;
 
-  /* 포인트: 노랑. 글자색으로는 쓰지 않는다(흰 바탕에서 안 읽힘). */
+  /* 글자: 밝은 회색. light 가 보조 글자, dark 가 가장 밝은 강조 */
+  --ink: #e8e8e3;
+  --ink-light: #a8a8a0;
+  --ink-dark: #ffffff;
+
+  /* 포인트: 노랑. 그 위 글자는 on-accent */
   --accent: #ffd400;
   --accent-light: #ffe566;
   --accent-dark: #c9a700;
+  --on-accent: #151515;
+
+  /* 스티커 테두리 */
+  --line: #f5f5f0;
 
   /* 기본 색상 */
   --background: var(--paper);
@@ -35,6 +41,8 @@
   --color-accent: var(--accent);
   --color-accent-light: var(--accent-light);
   --color-accent-dark: var(--accent-dark);
+  --color-on-accent: var(--on-accent);
+  --color-line: var(--line);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --font-display: var(--font-black-han), var(--font-sans);
@@ -75,8 +83,8 @@ body {
 
 /* 굵은 테두리에 딱 떨어지는 그림자: 예능 자막 스티커 느낌. 누르면 눌린다. */
 .sticker {
-  border: 2px solid var(--ink-dark);
-  box-shadow: 4px 4px 0 var(--ink-dark);
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--accent);
   transition:
     transform 150ms ease-out,
     box-shadow 150ms ease-out,
@@ -85,7 +93,7 @@ body {
 
 /* 그림자를 직접 쓰는 요소라 Tailwind 링(box-shadow)이 먹지 않는다. 포커스는 outline 으로 그린다. */
 .sticker:focus-visible {
-  outline: 3px solid var(--ink-dark);
+  outline: 3px solid var(--line);
   outline-offset: 3px;
 }
 
@@ -93,13 +101,13 @@ a.sticker:hover,
 button.sticker:hover:not(:disabled),
 article.sticker:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--ink-dark);
+  box-shadow: 6px 6px 0 var(--accent);
 }
 
 a.sticker:active,
 button.sticker:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--ink-dark);
+  box-shadow: 2px 2px 0 var(--accent);
 }
 
 /* 결과와 카드가 차례로 올라오며 나타난다. --i 로 순서를 준다. */

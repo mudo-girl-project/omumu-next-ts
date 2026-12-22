@@ -21,7 +21,7 @@ export default function PopularVideos() {
       >
         많이 찾는 편
       </h2>
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         {videos.map((video, index) => (
           <li
             key={video.id}
@@ -34,7 +34,7 @@ export default function PopularVideos() {
               rel="noopener noreferrer"
               className="sticker group bg-paper-light focus-visible:ring-accent block overflow-hidden rounded-xl focus-visible:ring-4 focus-visible:outline-none"
             >
-              <span className="bg-ink-dark block aspect-video overflow-hidden">
+              <span className="bg-paper-dark block aspect-video overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}

@@ -26,16 +26,16 @@ describe("Chatbot", () => {
     expect(buildPrompt(null, null)).toContain("아무거나");
   });
 
-  it("labels the results region and fills the first screen with popular episodes", () => {
+  it("labels the conversation and fills the first screen with popular episodes", () => {
     const html = renderToStaticMarkup(<Chatbot />);
 
-    expect(html).toContain('aria-label="추천 결과"');
+    expect(html).toContain('aria-label="대화 내용"');
     expect(html).toContain('aria-busy="false"');
     expect(html).toContain("많이 찾는 편");
     expect(html).toContain("https://www.youtube.com/watch?v=Bt5RoYOrkmY");
   });
 
-  it("groups messages into question-answer turns, newest first", () => {
+  it("groups messages into question-answer turns in conversation order", () => {
     const message = (id: string, isUser: boolean) => ({
       id,
       content: id,
@@ -54,9 +54,9 @@ describe("Chatbot", () => {
     expect(
       turns.map(({ question, answer }) => [question.id, answer?.id])
     ).toEqual([
-      ["q3", "a3"],
-      ["q2", undefined],
       ["q1", "a1"],
+      ["q2", undefined],
+      ["q3", "a3"],
     ]);
   });
 

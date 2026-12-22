@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import Home from "./page";
 
 describe("Home", () => {
-  it("keeps the search bar pinned and the navigation usable", () => {
+  it("keeps the composer pinned and the navigation usable", () => {
     const html = renderToStaticMarkup(<Home />);
     const navigation = html.match(/<nav[^>]*>/)?.[0];
 
-    // 검색창이 머리글 바로 아래에 붙어 스크롤해도 화면에 남는다.
-    expect(html).toMatch(/<header class="[^"]*sticky top-0[^"]*h-14/);
-    expect(html).toMatch(/class="[^"]*sticky top-14/);
+    // 머리글은 위에, 입력창은 아래에 붙어 대화가 길어져도 화면에 남는다.
+    expect(html).toMatch(/<header class="[^"]*sticky top-0/);
+    expect(html).toMatch(/class="[^"]*sticky bottom-0/);
+    expect(html).toContain("<form");
     expect(html).toContain("뭐 보지?");
     expect(navigation).toBeDefined();
     expect(navigation).not.toContain("hidden");

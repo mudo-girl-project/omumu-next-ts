@@ -49,14 +49,14 @@ export default function ChatMessage({
           {reply && (
             <p className="text-ink mb-4 text-base leading-relaxed">{reply}</p>
           )}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             {recommendations.map((card, index) => (
               <VideoCard key={index} card={card} index={index} />
             ))}
           </div>
         </>
       ) : (
-        <div className="border-ink-dark bg-paper-light text-ink-dark rounded-xl border-2 p-4 text-sm leading-relaxed">
+        <div className="border-line bg-paper-light text-ink-dark rounded-xl border-2 p-4 text-sm leading-relaxed">
           <ReactMarkdown
             remarkPlugins={[remarkBreaks]}
             components={{

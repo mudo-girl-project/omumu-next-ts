@@ -83,7 +83,7 @@ omumu-next-ts/
 │   ├── components/
 │   │   ├── Chatbot.tsx          # 검색 상태, 요청, 결과 목록, 기록 복원
 │   │   ├── ChatWelcome.tsx      # 분위기·멤버 고르기
-│   │   ├── ChatInput.tsx        # 검색창
+│   │   ├── ChatInput.tsx        # 입력창
 │   │   ├── ChatMessage.tsx      # 답변 (영상 카드 또는 글)
 │   │   ├── VideoCard.tsx        # 추천 영상 카드 (썸네일, 유튜브 링크)
 │   │   ├── PopularVideos.tsx    # 많이 찾는 편 (고정 목록)
@@ -143,12 +143,14 @@ fix(api): validate request body in /api/chat route
 
 ## 컬러 팔레트
 
-| 이름        | Hex       | 용도                |
-| ----------- | --------- | ------------------- |
-| Paper       | `#F3F3F1` | 페이지 배경         |
-| Paper Light | `#FFFFFF` | 카드, 입력창        |
-| Paper Dark  | `#E4E4E0` | 답변 말풍선, 테두리 |
-| Ink         | `#1A1A1A` | 글자, 머리글, 버튼  |
-| Ink Light   | `#5C5C58` | 보조 글자           |
-| Ink Dark    | `#000000` | 강조, 푸터          |
-| Accent      | `#FFD400` | 내 말풍선, 로고     |
+| 이름        | Hex       | 용도                       |
+| ----------- | --------- | -------------------------- |
+| Paper       | `#151515` | 페이지 배경                |
+| Paper Light | `#222222` | 카드, 입력창               |
+| Paper Dark  | `#333333` | 테두리, 로딩 뼈대          |
+| Ink         | `#E8E8E3` | 글자                       |
+| Ink Light   | `#A8A8A0` | 보조 글자                  |
+| Ink Dark    | `#FFFFFF` | 강조 글자                  |
+| Accent      | `#FFD400` | 내 말풍선, 버튼, 로고      |
+| On Accent   | `#151515` | 노랑 위의 글자             |
+| Line        | `#F5F5F0` | 스티커 테두리, 포커스 표시 |

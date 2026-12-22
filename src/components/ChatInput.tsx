@@ -41,7 +41,7 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={handleKeyDown}
           maxLength={500}
-          placeholder="예: 유재석 나오는 웃긴 편"
+          placeholder="어떤 무도 볼까요?"
           aria-label="무한도전 영상 요청"
           aria-describedby="chat-input-hint"
           className="sticker bg-paper-light text-ink-dark placeholder:text-ink-light focus:ring-accent block max-h-[120px] min-h-14 w-full resize-none rounded-xl px-4 py-3.5 text-base focus:ring-4 focus:outline-none sm:text-lg"
@@ -59,23 +59,19 @@ export default function ChatInput({ onSend, submitting }: ChatInputProps) {
       </div>
       <button
         type="submit"
-        aria-label="추천 찾기"
+        aria-label="메시지 보내기"
         disabled={!input.trim() || submitting}
-        className="sticker bg-accent text-ink-dark hover:bg-accent-light focus-visible:ring-ink font-display flex min-h-14 items-center gap-2 rounded-xl px-4 text-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:px-6"
+        className="sticker bg-accent text-on-accent hover:bg-accent-light focus-visible:ring-ink font-display flex min-h-14 items-center gap-2 rounded-xl px-4 text-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:px-6"
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
+          fill="currentColor"
           className="h-5 w-5"
         >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
+          <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
         </svg>
-        <span className="hidden sm:inline">찾기</span>
+        <span className="hidden sm:inline">보내기</span>
       </button>
     </form>
   );
