@@ -1,3 +1,5 @@
+import Logo from "./Logo";
+
 const prompts = [
   "유재석이 나오는 웃긴 편 추천해줘",
   "마음 따뜻해지는 감동적인 편 알려줘",
@@ -15,9 +17,7 @@ export default function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
       aria-labelledby="chat-welcome-title"
       className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-2 py-8 text-center sm:px-6"
     >
-      <span aria-hidden="true" className="mb-3 text-4xl">
-        🍚
-      </span>
+      <Logo className="text-brown mb-3 h-10 w-10" />
       <h2 id="chat-welcome-title" className="text-brown-dark text-xl font-bold">
         오늘은 어떤 무도를 볼까요?
       </h2>

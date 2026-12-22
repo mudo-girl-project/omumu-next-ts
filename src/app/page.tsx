@@ -1,4 +1,5 @@
 import Chatbot from "@/components/Chatbot";
+import Logo from "@/components/Logo";
 import Link from "next/link";
 
 export default function Home() {
@@ -11,11 +12,8 @@ export default function Home() {
             aria-label="오무무 홈"
             className="focus-visible:ring-ivory-light focus-visible:ring-offset-brown flex min-h-11 items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            <span
-              aria-hidden="true"
-              className="bg-ivory-light flex h-10 w-10 items-center justify-center rounded-full text-xl"
-            >
-              🍚
+            <span className="bg-ivory-light text-brown flex h-10 w-10 items-center justify-center rounded-full">
+              <Logo className="h-6 w-6" />
             </span>
             <div>
               <h1 className="text-lg font-bold tracking-tight sm:text-xl">
