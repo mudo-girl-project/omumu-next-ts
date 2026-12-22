@@ -113,7 +113,11 @@ const clean = (value: string) => value.replace(/[\[\]\\\n\r]/g, " ").trim();
 
 // 문단 맨 앞의 제목·목록·인용·구분선 표시를 떼어 본문이 다른 블록으로 바뀌지 않게 한다.
 const plain = (value: string) =>
-  clean(value).replace(/^(?:[#>*+\-=_~`\s]+|\d+[.)]\s+)+/, "");
+  clean(value).replace(
+    // 표시 뒤에 공백이 있을 때만 블록이 되므로 "**굵게**", "-10도" 같은 본문은 건드리지 않는다.
+    /^(?:\s+|#{1,6}\s+|[-*+]\s+|>\s*|\d+[.)](?:\s+|$)|[-*_=~`]{3,}\s*)+/,
+    ""
+  );
 
 /** 링크는 모델이 아니라 여기서 만든다: 지어낸 URL이 사용자에게 가지 않게 한다. */
 export function formatRecommendation({

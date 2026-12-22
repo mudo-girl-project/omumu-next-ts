@@ -91,6 +91,20 @@ describe("formatRecommendation", () => {
     }
   );
 
+  it.each(["**유재석**이 중심이라 좋아요.", "-10도 추위에서 찍은 편이에요."])(
+    "leaves an ordinary reason like %j untouched",
+    (reason) => {
+      const markdown = formatRecommendation({
+        reply: "답",
+        recommendations: [
+          { title: "특집", members: [], reason, searchQuery: "무한도전 특집" },
+        ],
+      });
+
+      expect(markdown.split("\n\n")[2]).toBe(reason);
+    }
+  );
+
   it("skips items whose title or query is empty once cleaned", () => {
     expect(
       formatRecommendation({
