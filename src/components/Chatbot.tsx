@@ -241,6 +241,11 @@ export default function Chatbot() {
     setMessages([]);
     setFailedMessage(null);
     setStatus("");
+    // 지우기 버튼이 사라지므로 첫 화면 맨 위와 입력창으로 돌려보낸다.
+    window.scrollTo(0, 0);
+    document
+      .querySelector<HTMLTextAreaElement>("form textarea")
+      ?.focus({ preventScroll: true });
 
     try {
       window.localStorage.removeItem(CHAT_HISTORY_KEY);
@@ -269,7 +274,7 @@ export default function Chatbot() {
               <article
                 key={question.id}
                 ref={isLast ? lastTurnRef : undefined}
-                className="flex scroll-mt-20 flex-col gap-4 pt-8"
+                className="flex flex-col gap-4 pt-8"
               >
                 <p className="sticker bg-accent text-on-accent max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-bold break-words whitespace-pre-wrap">
                   <span className="sr-only">내 질문: </span>

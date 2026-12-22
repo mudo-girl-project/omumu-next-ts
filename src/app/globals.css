@@ -51,6 +51,11 @@
     "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
 }
 
+/* 위아래에 붙은 머리글·입력창이 포커스되거나 스크롤해 온 내용을 가리지 않게 한다. */
+html {
+  scroll-padding: 5rem 0 11rem;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

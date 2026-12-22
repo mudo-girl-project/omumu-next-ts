@@ -50,7 +50,12 @@ export default function VideoCard({ card, index }: VideoCardProps) {
           </span>
         )}
         {/* 포커스 표시는 썸네일 위에 그린다: 링크 자신의 안쪽 링은 이미지에 가린다. */}
-        <span className="ring-accent pointer-events-none absolute inset-0 ring-inset group-focus-visible:ring-4" />
+        <span
+          className={`pointer-events-none absolute inset-0 ring-inset group-focus-visible:ring-4 ${
+            // 영상이 없으면 바탕이 노랑이라 노란 링이 보이지 않는다.
+            video ? "ring-accent" : "ring-on-accent"
+          }`}
+        />
       </a>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="text-ink-dark text-lg leading-snug font-bold">
