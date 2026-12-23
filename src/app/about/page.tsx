@@ -1,35 +1,59 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+const description =
+  "오무무는 밥 먹을 때 틀어둘 무한도전 편을 골라주는 채팅이에요. 어떻게 추천하는지, 무엇을 알아두면 좋은지 적었어요.";
+
 export const metadata: Metadata = {
-  title: "오무무 - 소개 | 무한도전 영상 추천 AI",
-  description:
-    "오무무는 Google Gemini AI를 활용하여 무한도전 영상을 추천하는 서비스입니다.",
+  title: "오무무 소개 | 무한도전 영상 추천 AI",
+  description,
 };
 
 const aboutPageSchema = {
   "@context": "https://schema.org",
   "@type": "AboutPage",
-  name: "오무무 - 소개",
+  name: "오무무 소개",
   url: "https://omumu.vercel.app/about",
-  description:
-    "오무무는 Google Gemini AI를 활용하여 사용자의 취향에 맞는 무한도전 영상을 추천해드리는 서비스입니다.",
+  description,
   mainEntity: {
     "@type": "Service",
     name: "오무무",
     description:
-      "무한도전 영상 추천 AI. 취향에 맞는 무한도전 유튜브 영상을 스마트하게 추천해드립니다.",
+      "밥 먹으면서 볼 무한도전 편을 골라주는 채팅. 분위기나 멤버를 말하면 유튜브 검색 링크와 함께 추천해요.",
     url: "https://omumu.vercel.app",
     offers: {
       "@type": "Offer",
       priceCurrency: "KRW",
       price: "0",
-      description: "완전히 무료로 이용할 수 있는 서비스",
     },
     areaServed: "KR",
     availableLanguage: "ko",
   },
 };
+
+const examples = [
+  "유재석이 나오는 웃긴 편 추천해줘",
+  "추격전 중에 제일 유명한 거",
+  "방금 추천한 거 말고 다른 편",
+];
+
+const notes = [
+  {
+    title: "추천이 틀릴 수 있어요",
+    body: "추천은 Google Gemini가 기억하는 내용으로 만들어요. 없는 편을 말하거나 출연진을 헷갈릴 때가 있어요. 그래서 영상 주소를 직접 드리지 않고, 유튜브에서 그 편을 찾는 검색 링크를 붙여요.",
+  },
+  {
+    title: "대화 기록은 이 브라우저에만 저장돼요",
+    body: "‘대화 지우기’를 누르면 사라져요. 다만 추천을 만들려면 질문과 직전 대화 일부를 Google Gemini로 보내야 해요.",
+  },
+  {
+    title: "무료예요",
+    body: "대신 화면에 광고가 보일 수 있어요.",
+  },
+];
+
+const linkClass =
+  "text-brown hover:text-brown-dark focus-visible:ring-brown rounded font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
 
 export default function About() {
   return (
@@ -40,149 +64,47 @@ export default function About() {
           __html: JSON.stringify(aboutPageSchema),
         }}
       />
-      <main className="bg-ivory min-h-screen px-6 py-12">
-        <div className="mx-auto max-w-2xl">
-          {/* 헤더 */}
-          <div className="mb-12 text-center">
-            <div className="mb-4 text-6xl">🍚</div>
-            <h1 className="text-brown mb-4 text-4xl font-bold">오무무</h1>
-            <p className="text-brown/80 text-xl">무한도전 영상 추천 AI</p>
-          </div>
+      <main className="bg-ivory text-brown-dark min-h-dvh px-5 py-10 sm:py-16">
+        <div className="mx-auto max-w-xl">
+          <Link
+            href="/"
+            className={`${linkClass} inline-flex min-h-11 items-center text-sm`}
+          >
+            ← 추천 받으러 가기
+          </Link>
 
-          {/* 소개 섹션 */}
-          <section className="mb-12">
-            <h2 className="text-brown mb-4 text-2xl font-bold">오무무란?</h2>
-            <p className="text-brown/70 mb-4 leading-relaxed">
-              오무무는 Google Gemini AI를 활용하여 사용자의 취향에 맞는{" "}
-              <strong>무한도전 영상을 추천</strong>해드리는 서비스입니다. 밥을
-              먹으면서 재미있게 볼 수 있는 최고의 무도 영상을 찾아드립니다.
-            </p>
-            <p className="text-brown/70 leading-relaxed">
-              더 이상 무한도전 영상을 찾기 위해 유튜브를 헤매지 마세요.
-              오무무에게 원하는 장르나 출연진을 말해주기만 하면, AI가 당신이
-              좋아할 만한 영상을 추천해드립니다.
-            </p>
-          </section>
+          <h1 className="mt-6 text-3xl font-bold tracking-tight">오무무</h1>
+          <p className="text-brown mt-4 leading-relaxed">
+            밥 먹을 때 틀어둘 무한도전 편을 골라주는 채팅이에요. 보고 싶은
+            분위기나 좋아하는 멤버를 말하면 어울리는 편을 몇 개 추천하고,
+            유튜브에서 바로 찾을 수 있게 검색 링크를 붙여드려요.
+          </p>
 
-          {/* 기능 섹션 */}
-          <section className="mb-12">
-            <h2 className="text-brown mb-6 text-2xl font-bold">주요 기능</h2>
-            <div className="space-y-4">
-              <div className="rounded-lg bg-white p-6 shadow-md">
-                <h3 className="text-brown mb-2 text-lg font-bold">
-                  🎯 스마트 추천
-                </h3>
-                <p className="text-brown/70">
-                  당신의 취향과 관심사를 분석하여 맞춤형 무한도전 영상을
-                  추천합니다.
-                </p>
-              </div>
-              <div className="rounded-lg bg-white p-6 shadow-md">
-                <h3 className="text-brown mb-2 text-lg font-bold">
-                  👥 출연진별 검색
-                </h3>
-                <p className="text-brown/70">
-                  유재석, 박명수, 정준하, 하하 등 특정 출연진의 영상을 쉽게 찾을
-                  수 있습니다.
-                </p>
-              </div>
-              <div className="rounded-lg bg-white p-6 shadow-md">
-                <h3 className="text-brown mb-2 text-lg font-bold">
-                  🎬 다양한 카테고리
-                </h3>
-                <p className="text-brown/70">
-                  웃긴 영상, 감동적인 에피소드, 무도 가요제 등 다양한 카테고리로
-                  검색할 수 있습니다.
-                </p>
-              </div>
-              <div className="rounded-lg bg-white p-6 shadow-md">
-                <h3 className="text-brown mb-2 text-lg font-bold">
-                  💰 완전 무료
-                </h3>
-                <p className="text-brown/70">
-                  오무무는 완전히 무료로 이용할 수 있습니다. 어떤 요금도
-                  없습니다.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* FAQ 섹션 */}
-          <section className="mb-12">
-            <h2 className="text-brown mb-6 text-2xl font-bold">
-              자주 묻는 질문
+          <section aria-labelledby="about-examples" className="mt-10">
+            <h2 id="about-examples" className="text-lg font-bold">
+              이렇게 물어보세요
             </h2>
-            <div className="space-y-4">
-              <details className="rounded-lg bg-white p-6 shadow-md">
-                <summary className="text-brown cursor-pointer font-bold">
-                  📌 오무무는 어떻게 작동하나요?
-                </summary>
-                <p className="text-brown/70 mt-4">
-                  Google Gemini AI를 활용하여 당신이 원하는 무한도전 영상의
-                  특징을 이해하고, 가장 적합한 영상을 찾아 추천해드립니다.
-                </p>
-              </details>
-              <details className="rounded-lg bg-white p-6 shadow-md">
-                <summary className="text-brown cursor-pointer font-bold">
-                  📌 실제로 추천된 영상이 있나요?
-                </summary>
-                <p className="text-brown/70 mt-4">
-                  오무무는 무한도전의 다양한 에피소드를 기반으로 추천합니다.
-                  원하는 조건을 상세히 말해주시면 더 정확한 추천을 받을 수
-                  있습니다.
-                </p>
-              </details>
-              <details className="rounded-lg bg-white p-6 shadow-md">
-                <summary className="text-brown cursor-pointer font-bold">
-                  📌 특정 출연진의 영상만 찾을 수 있나요?
-                </summary>
-                <p className="text-brown/70 mt-4">
-                  네, 가능합니다. &quot;유재석이 나오는 에피소드&quot;,
-                  &quot;박명수 중심의 웃긴 영상&quot; 등으로 검색하시면 됩니다.
-                </p>
-              </details>
-              <details className="rounded-lg bg-white p-6 shadow-md">
-                <summary className="text-brown cursor-pointer font-bold">
-                  📌 모든 무한도전 에피소드가 포함되어 있나요?
-                </summary>
-                <p className="text-brown/70 mt-4">
-                  Google Gemini AI의 학습 데이터 기준으로 많은 무한도전
-                  에피소드를 커버하고 있습니다.
-                </p>
-              </details>
-            </div>
+            <ul className="text-brown border-brown-light/30 mt-3 space-y-2 border-l-2 pl-4">
+              {examples.map((example) => (
+                <li key={example}>{example}</li>
+              ))}
+            </ul>
           </section>
 
-          {/* 기술 섹션 */}
-          <section className="mb-12">
-            <h2 className="text-brown mb-4 text-2xl font-bold">기술</h2>
-            <p className="text-brown/70 mb-4 leading-relaxed">
-              오무무는 <strong>Google Gemini AI</strong>를 기반으로
-              구축되었습니다. 최신 AI 기술을 활용하여 가장 정확하고 맞춤형의
-              추천을 제공합니다.
-            </p>
-            <div className="bg-brown-light/10 rounded-lg p-6">
-              <p className="text-brown/70 text-sm">
-                <strong>기술 스택:</strong> Next.js, React, TypeScript, Google
-                Gemini API, Tailwind CSS
-              </p>
-            </div>
-          </section>
-
-          {/* CTA */}
-          <section className="text-center">
-            <h2 className="text-brown mb-6 text-2xl font-bold">
-              지금 시작하세요!
+          <section aria-labelledby="about-notes" className="mt-10">
+            <h2 id="about-notes" className="text-lg font-bold">
+              알아두면 좋은 점
             </h2>
-            <p className="text-brown/70 mb-8">
-              오무무와 함께 당신이 좋아할 무한도전 영상을 찾아보세요.
-            </p>
-            <Link
-              href="/"
-              className="bg-brown text-ivory-light hover:bg-brown-dark inline-block rounded-lg px-8 py-3 font-bold transition"
-            >
-              오무무 시작하기 →
-            </Link>
+            <dl className="mt-3 space-y-5">
+              {notes.map((note) => (
+                <div key={note.title}>
+                  <dt className="font-semibold">{note.title}</dt>
+                  <dd className="text-brown mt-1 leading-relaxed">
+                    {note.body}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         </div>
       </main>

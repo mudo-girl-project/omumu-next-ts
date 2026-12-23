@@ -70,7 +70,7 @@ describe("POST /api/chat", () => {
     const response = await POST(request(JSON.stringify({ message })));
 
     expect(response.status).toBe(200);
-    expect(mockRecommendation).toHaveBeenCalledWith(message);
+    expect(mockRecommendation).toHaveBeenCalledWith(message, []);
   });
 
   it("rejects malformed JSON", async () => {
@@ -96,7 +96,7 @@ describe("POST /api/chat", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ response: "추천 결과" });
-    expect(mockRecommendation).toHaveBeenCalledWith("추천해줘");
+    expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", []);
   });
 
   it("maps Gemini failures without exposing provider details", async () => {
@@ -106,7 +106,89 @@ describe("POST /api/chat", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({
-      error: "영상 추천을 가져오지 못했습니다. 잠시 후 다시 시도해주세요.",
+      error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
     });
+  });
+
+  it("rejects a non-object JSON body", async () => {
+    const response = await POST(request("null"));
+
+    expect(response.status).toBe(400);
+    expect(mockRecommendation).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed history", async () => {
+    const response = await POST(
+      request(
+        JSON.stringify({
+          message: "추천해줘",
+          history: [{ isUser: "yes", content: "a" }],
+        })
+      )
+    );
+
+    expect(response.status).toBe(400);
+    expect(mockRecommendation).not.toHaveBeenCalled();
+  });
+
+  it("passes prior turns starting from the first user turn", async () => {
+    mockRecommendation.mockResolvedValueOnce("추천 결과");
+
+    await POST(
+      request(
+        JSON.stringify({
+          message: "다른 거",
+          history: [
+            { isUser: false, content: "환영 인사" },
+            { isUser: true, content: "웃긴 거", extra: "ignored" },
+            { isUser: false, content: "무한상사" },
+          ],
+        })
+      )
+    );
+
+    expect(mockRecommendation).toHaveBeenCalledWith("다른 거", [
+      { isUser: true, content: "웃긴 거" },
+      { isUser: false, content: "무한상사" },
+    ]);
+  });
+
+  it("keeps only the latest 10 turns and caps each turn's length", async () => {
+    mockRecommendation.mockResolvedValueOnce("추천 결과");
+    const history = Array.from({ length: 14 }, (_, index) => ({
+      isUser: index % 2 === 0,
+      content: `${index}:${"a".repeat(3000)}`,
+    }));
+
+    await POST(request(JSON.stringify({ message: "추천해줘", history })));
+
+    const passed = mockRecommendation.mock.calls[0][1]!;
+    expect(passed).toHaveLength(10);
+    expect(passed[0].content.startsWith("4:")).toBe(true);
+    expect(passed.every((turn) => turn.content.length === 2000)).toBe(true);
+  });
+
+  it("drops empty turns and unanswered questions so roles alternate", async () => {
+    mockRecommendation.mockResolvedValueOnce("추천 결과");
+
+    await POST(
+      request(
+        JSON.stringify({
+          message: "새 질문",
+          history: [
+            { isUser: true, content: "웃긴 거" },
+            { isUser: false, content: "  " },
+            { isUser: true, content: "감동적인 거" },
+            { isUser: false, content: "무한상사" },
+            { isUser: true, content: "답을 못 받은 질문" },
+          ],
+        })
+      )
+    );
+
+    expect(mockRecommendation).toHaveBeenCalledWith("새 질문", [
+      { isUser: true, content: "감동적인 거" },
+      { isUser: false, content: "무한상사" },
+    ]);
   });
 });
