@@ -135,6 +135,37 @@ describe("buildInstruction", () => {
   });
 });
 
+describe("buildInstruction with history", () => {
+  it("lists episodes already recommended in this conversation", () => {
+    const answer = formatRecommendation({
+      reply: "골랐어요.",
+      recommendations: resolveRecommendations([
+        { episode: 250, members: [], reason: "r" },
+        { episode: 110, members: [], reason: "r" },
+      ]),
+    });
+    const instruction = buildInstruction("다른 거", [
+      { isUser: true, content: "웃긴 거" },
+      { isUser: false, content: answer },
+      // 사용자가 쓴 글은 추천 기록으로 치지 않는다.
+      { isUser: true, content: "1회 · 2006.05.06 방송" },
+    ]);
+
+    expect(instruction).toContain(
+      "## 이 대화에서 이미 추천한 회차\n250, 110\n"
+    );
+    expect(buildInstruction("다른 거")).not.toContain(
+      "## 이 대화에서 이미 추천한 회차"
+    );
+  });
+
+  it("points a nickname at the episode it means", () => {
+    expect(buildInstruction("토토가 볼래")).toMatch(
+      /## 관련 회차 줄거리[^\n]*\n402\|[^\n]*\|흔히 "토토가"라고 부름/
+    );
+  });
+});
+
 describe("formatRecommendation", () => {
   it("writes the episode number and air date from the data, not the model", () => {
     const markdown = formatRecommendation({
@@ -310,6 +341,49 @@ describe("getVideoRecommendation", () => {
       "무한상사 야유회"
     );
     expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the fallback alongside a slow primary and uses whichever answers first", async () => {
+    vi.useFakeTimers();
+
+    try {
+      // 기본 모델은 끊길 때까지 답하지 않는다.
+      generateContent
+        .mockImplementationOnce(
+          ({ config }) =>
+            new Promise((_resolve, reject) =>
+              config.abortSignal.addEventListener("abort", () =>
+                reject(
+                  Object.assign(new Error("aborted"), { name: "AbortError" })
+                )
+              )
+            )
+        )
+        .mockResolvedValueOnce({ text: JSON.stringify(modelReply) });
+
+      const pending = getVideoRecommendation("추천");
+
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(generateContent).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(generateContent).toHaveBeenCalledTimes(2);
+      expect((await pending).model).toBe("gemini-3.5-flash-lite");
+      // 답을 받은 뒤에는 기본 모델 요청을 끊는다.
+      expect(generateContent.mock.calls[0][0].config.abortSignal.aborted).toBe(
+        true
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails when both models fail", async () => {
+    generateContent
+      .mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 503 }))
+      .mockRejectedValueOnce(Object.assign(new Error("down"), { status: 500 }));
+
+    await expect(getVideoRecommendation("추천")).rejects.toThrow("down");
   });
 
   it("does not retry non-transient failures", async () => {

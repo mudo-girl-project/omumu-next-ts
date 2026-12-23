@@ -57,6 +57,16 @@ describe("findRelated", () => {
     ).toEqual(["텔레파시(1)", "텔레파시(2)"]);
   });
 
+  it("ignores punctuation inside a title", () => {
+    // 304회 "못.친.소 페스티벌(1)"
+    expect(findRelated("못친소 보고 싶어")[0].title).toContain("못.친.소");
+  });
+
+  it("puts an episode known by a nickname first", () => {
+    expect(findRelated("토토가 볼래")[0].no).toBe(402);
+    expect(findRelated("wm7")[0].no).toBe(207);
+  });
+
   it("returns nothing for a question with no distinguishing word", () => {
     expect(findRelated("무한도전 추천해줘")).toEqual([]);
     expect(findRelated("ㅋㅋ")).toEqual([]);

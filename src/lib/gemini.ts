@@ -1,5 +1,11 @@
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
-import { CATALOG, findRelated, getEpisode, type Episode } from "./episodes";
+import {
+  ALIASES,
+  CATALOG,
+  findRelated,
+  getEpisode,
+  type Episode,
+} from "./episodes";
 
 export interface ChatTurn {
   isUser: boolean;
@@ -72,16 +78,40 @@ const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영�
   - reason: 왜 지금 요청에 맞는지, 어떤 장면이 볼 만한지 1~2문장. 제목과 회차 번호는 시스템이 붙이므로 다시 쓰지 않습니다.`;
 
 /** 지침 뒤에 회차 목록과, 질문에 걸린 회차의 줄거리를 붙인다. 앞부분이 늘 같아 모델 쪽 캐시가 걸린다. */
-export function buildInstruction(userMessage: string): string {
+export function buildInstruction(
+  userMessage: string,
+  history: ChatTurn[] = []
+): string {
   const related = findRelated(userMessage);
+  // 지난 답변에 서버가 적어 둔 "154회 · 2009.05.16 방송" 줄에서 이미 추천한 회차를 꺼낸다.
+  const shown = [
+    ...new Set(
+      history
+        .filter((turn) => !turn.isUser)
+        .flatMap((turn) =>
+          [...turn.content.matchAll(/^(\d+)회 · [\d.]+ 방송$/gm)].map(
+            ([, no]) => no
+          )
+        )
+    ),
+  ];
+  const alias = (no: number) =>
+    ALIASES.filter(([, target]) => target === no).map(
+      ([name]) => `|흔히 "${name}"라고 부름`
+    );
 
   return [
     SYSTEM_INSTRUCTION,
     `## 회차 목록 (번호|제목|방영 연도)\n${CATALOG}`,
     related.length &&
       `## 관련 회차 줄거리 (번호|방영일|줄거리)\n${related
-        .map((item) => `${item.no}|${item.airDate}|${item.synopsis}`)
+        .map(
+          (item) =>
+            `${item.no}|${item.airDate}|${item.synopsis}${alias(item.no).join("")}`
+        )
         .join("\n")}`,
+    shown.length &&
+      `## 이 대화에서 이미 추천한 회차\n${shown.join(", ")}\n사용자가 다시 원하지 않는 한 이 회차는 고르지 않습니다.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -223,6 +253,8 @@ export function formatRecommendation({
 
 // 기본 모델이 이 시간 안에 답하지 않으면 예비 모델로 넘어간다 (무료 등급에서 혼잡 시 무응답이 잦다)
 const PRIMARY_TIMEOUT_MS = 8_000;
+// 기본 모델이 이만큼 조용하면 예비 모델을 함께 보낸다. 실측에서 기본 모델은 빠르면 3초대, 혼잡하면 8초를 넘겼다.
+const HEDGE_MS = 4_000;
 const FALLBACK_TIMEOUT_MS = 25_000;
 
 function isRetryable(error: unknown): boolean {
@@ -243,7 +275,9 @@ export async function getVideoRecommendation(
   history: ChatTurn[] = []
 ): Promise<{ response: string; model?: string } & RecommendationReply> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
-  const systemInstruction = buildInstruction(userMessage);
+  const systemInstruction = buildInstruction(userMessage, history);
+  // 먼저 온 답을 쓰고 나면 남은 요청을 끊는다.
+  const settled = new AbortController();
   const request = (model: string, timeoutMs: number, attempts: number) =>
     ai.models.generateContent({
       model,
@@ -259,28 +293,58 @@ export async function getVideoRecommendation(
         responseSchema: RESPONSE_SCHEMA,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         temperature: 0.7,
-        abortSignal: AbortSignal.timeout(timeoutMs),
+        abortSignal: AbortSignal.any([
+          AbortSignal.timeout(timeoutMs),
+          settled.signal,
+        ]),
         // 기본 모델은 SDK 재시도 없이 바로 예비 모델로 넘기고, 마지막인 예비 모델만 재시도한다.
         httpOptions: { retryOptions: { attempts } },
       },
     });
 
-  let result;
-  let model = PRIMARY_MODEL;
+  // 기본 모델이 실패하면 바로, 느리면 HEDGE_MS 뒤에 예비 모델도 함께 보내 먼저 온 답을 쓴다.
+  const { result, model } = await new Promise<{
+    result: Awaited<ReturnType<typeof request>>;
+    model: string;
+  }>((resolve, reject) => {
+    let running = 1;
+    let fallbackStarted = FALLBACK_MODEL === PRIMARY_MODEL;
 
-  try {
-    result = await request(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1);
-  } catch (error) {
-    if (!isRetryable(error) || FALLBACK_MODEL === PRIMARY_MODEL) {
-      throw error;
-    }
+    const startFallback = () => {
+      if (fallbackStarted) return;
+      fallbackStarted = true;
+      running += 1;
+      request(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(
+        (value) => resolve({ result: value, model: FALLBACK_MODEL }),
+        (error) => {
+          running -= 1;
+          if (running === 0) reject(error);
+        }
+      );
+    };
+    const hedge = setTimeout(startFallback, HEDGE_MS);
 
-    // 예비 모델로 넘어간 이유(상태 코드나 시간 초과)를 남긴다. 오류 본문은 남기지 않는다.
-    const { status, name } = error as { status?: unknown; name?: unknown };
-    console.warn("Gemini 기본 모델 실패:", status ?? name);
-    model = FALLBACK_MODEL;
-    result = await request(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3);
-  }
+    request(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(
+      (value) => resolve({ result: value, model: PRIMARY_MODEL }),
+      (error) => {
+        running -= 1;
+
+        // 키 오류처럼 다시 해도 안 될 실패는 예비 모델을 기다리지 않는다.
+        if (!isRetryable(error)) {
+          clearTimeout(hedge);
+          reject(error);
+          return;
+        }
+
+        // 예비 모델로 넘어간 이유(상태 코드나 시간 초과)를 남긴다. 오류 본문은 남기지 않는다.
+        const { status, name } = error as { status?: unknown; name?: unknown };
+        console.warn("Gemini 기본 모델 실패:", status ?? name);
+        clearTimeout(hedge);
+        startFallback();
+        if (running === 0) reject(error);
+      }
+    );
+  }).finally(() => settled.abort());
 
   const picked = parseRecommendationReply(result.text ?? "");
 

@@ -47,6 +47,16 @@ const STOPWORDS = new Set([
   "먹으면서",
 ]);
 
+// 방송 제목과 다르게 불리는 이름. 목록의 제목·줄거리만으로는 찾을 수 없는 것만 적는다.
+export const ALIASES: [name: string, no: number][] = [
+  // 402회 "토요일 토요일은 가수다(1)"
+  ["토토가", 402],
+  // 110회 "돈 가방을 갖고 튀어라(1)"
+  ["돈갖튀", 110],
+  // 207회 "시크릿 바캉스(1)/레슬링(3)": 레슬링 특집 중 영상이 있는 첫 회
+  ["WM7", 207],
+];
+
 /**
  * 질문에 나온 말이 제목·줄거리에 있는 회차를 찾는다. 모델에게 줄거리를 골라 주는 용도다.
  * shortcut: 글자 일치만 본다("웃긴 편" 같은 분위기 질문은 못 찾는다), 정확도가 문제면 임베딩 검색으로 바꾼다.
@@ -56,13 +66,21 @@ export function findRelated(text: string, limit = 20): Episode[] {
     (word) => !STOPWORDS.has(word)
   );
 
-  if (!words.length) return [];
+  const named = new Set(
+    ALIASES.filter(([name]) =>
+      text.toUpperCase().includes(name.toUpperCase())
+    ).map(([, no]) => no)
+  );
+
+  if (!words.length && !named.size) return [];
 
   return episodes
     .map((episode) => {
-      const title = episode.title.replace(/\s/g, "");
+      // "못.친.소 페스티벌"처럼 제목에 낀 문장부호는 빼고 본다.
+      const title = episode.title.replace(/[^가-힣a-zA-Z0-9]/g, "");
       const body = episode.synopsis.replace(/\s/g, "");
-      let score = 0;
+      // 별칭으로 부른 회차는 맨 앞에 둔다.
+      let score = named.has(episode.no) ? 1000 : 0;
 
       for (const word of words) {
         // "박명수가"처럼 조사가 붙은 말은 뒤에서 두 글자까지 떼어 본다.
