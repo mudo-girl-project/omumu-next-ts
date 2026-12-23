@@ -135,6 +135,7 @@ export default function Chatbot() {
 
       if (history?.length) {
         instantScroll.current = true;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
         setMessages(history);
       }
     } catch {
