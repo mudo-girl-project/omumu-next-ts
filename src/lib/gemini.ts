@@ -152,23 +152,27 @@ const plain = (value: string) =>
 /**
  * 모델이 고른 번호를 실제 회차로 바꾼다. 목록에 없는 번호와 같은 회차의 반복은 버린다:
  * 지어낸 편이 사용자에게 가지 않는다.
+ * 같은 특집의 다른 회("(1)"과 "(2)")도 처음 것만 남긴다: 검색 링크가 같아져, 영상 링크로 바꿀 때 서로 뒤바뀐다.
  */
 export function resolveRecommendations(picks: EpisodePick[]): Recommendation[] {
-  const seen = new Set<number>();
+  const seen = new Set<string>();
 
   return picks.flatMap((pick) => {
     const episode = getEpisode(pick.episode);
+    // 영상이 없는 회차에 붙는 검색 링크용: 첫 특집 이름에서 "(1)" 같은 편 번호를 뗀다.
+    const searchQuery =
+      episode &&
+      `무한도전 ${episode.title.split("/")[0].replace(/\(\d+\)/g, "")}`.trim();
 
-    if (!episode || seen.has(episode.no)) return [];
-    seen.add(episode.no);
+    if (!episode || !searchQuery || seen.has(searchQuery)) return [];
+    seen.add(searchQuery);
 
     return [
       {
         title: episode.title,
         members: pick.members,
         reason: pick.reason,
-        // 영상이 없는 회차에 붙는 검색 링크용: 첫 특집 이름에서 "(1)" 같은 편 번호를 뗀다.
-        searchQuery: `무한도전 ${episode.title.split("/")[0].replace(/\(\d+\)/g, "")}`,
+        searchQuery,
         episode,
       },
     ];

@@ -97,16 +97,24 @@ const squash = (value: string) =>
     .replace(/[^가-힣a-zA-Z0-9]/g, "");
 
 // 회차 제목을 특집 단위로 나눠 둔다: "신 해님달님(2)/300회 특집 쉼표(2)" → ["신해님달님", "300회특집쉼표"]
+// 앞에 연도가 붙은 이름("2013 자유로 가요제")은 연도를 뗀 이름으로도 찾는다.
+// 연도를 떼면 "가요제"만 남는 이름("2015 무한도전 가요제")은 어느 해인지 알 수 없어 뺀다.
 const TITLE_PARTS = episodes.map((episode) =>
   episode.title
     .split("/")
     .map(squash)
+    .flatMap((part) => {
+      const bare = part.replace(/^20\d\d/, "");
+
+      return bare.length >= 4 ? [part, bare] : [part];
+    })
     .filter((part) => part.length >= 3)
 );
 
 /**
  * 예전 답변의 검색어("무한도전 무한상사 야유회")에 해당하는 회차를 찾는다. 영상이 있는 회차만 본다.
- * 특집 이름이 통째로 검색어에 들어 있거나, 검색어가 통째로 특집 이름에 들어 있을 때만 맞는 것으로 친다.
+ * 특집 이름이 통째로 검색어에 들어 있을 때만 맞는 것으로 친다. "가요제", "토토가"처럼 이름의 일부만 있는
+ * 검색어는 어느 회차인지 알 수 없어 붙이지 않는다.
  */
 export function findByQuery(query: string): Episode | null {
   const wanted = squash(query);
@@ -119,11 +127,7 @@ export function findByQuery(query: string): Episode | null {
     if (!episode.videoIds.length) return;
 
     for (const part of TITLE_PARTS[index]) {
-      const length = wanted.includes(part)
-        ? part.length
-        : part.includes(wanted)
-          ? wanted.length
-          : 0;
+      const length = wanted.includes(part) ? part.length : 0;
 
       // 길이가 같으면 먼저 방송된 회차(여러 편 중 1편)를 둔다.
       if (length > bestLength) {

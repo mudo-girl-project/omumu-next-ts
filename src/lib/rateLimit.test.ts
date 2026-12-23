@@ -16,6 +16,14 @@ describe("allow", () => {
   });
 });
 
+describe("allow under a flood of addresses", () => {
+  it("keeps working once the key table is full of live windows", () => {
+    for (let index = 0; index < 5_100; index++) {
+      expect(allow(`flood:${index}`, 1, 1000, 0)).toBe(true);
+    }
+  });
+});
+
 describe("clientKey", () => {
   it("takes the first forwarded address", () => {
     expect(

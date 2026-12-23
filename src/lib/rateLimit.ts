@@ -17,6 +17,9 @@ export function allow(
       for (const [stale, value] of windows) {
         if (value.resetAt <= now) windows.delete(stale);
       }
+
+      // 끝난 구간이 없어 그대로면 모두 비운다: 제한이 잠깐 풀려도 메모리가 끝없이 늘지는 않는다.
+      if (windows.size >= MAX_KEYS) windows.clear();
     }
 
     windows.set(key, { count: 1, resetAt: now + windowMs });

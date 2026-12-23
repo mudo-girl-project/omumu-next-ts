@@ -105,6 +105,16 @@ describe("resolveRecommendations", () => {
     ).toEqual([250]);
   });
 
+  it("keeps one part of a special so two items never share a search link", () => {
+    // 1회 "미셸 위 특집(1)", 2회 "미셸 위 특집(2)"
+    const items = resolveRecommendations([
+      { episode: 1, members: [], reason: "r" },
+      { episode: 2, members: [], reason: "r" },
+    ]);
+
+    expect(items.map((item) => item.episode?.no)).toEqual([1]);
+  });
+
   it("searches by the first special's name without the part number", () => {
     // 301회: "신 해님달님(2)/300회 특집 쉼표(2)/박명수의 어떤가요(1)"
     expect(

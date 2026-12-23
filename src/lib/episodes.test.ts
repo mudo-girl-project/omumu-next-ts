@@ -77,12 +77,17 @@ describe("findByQuery", () => {
     expect(findByQuery(query)?.no).toBe(no);
   });
 
-  it.each(["무한도전", "무한도전 없는 특집 이름", "ab"])(
-    "returns null for %j instead of guessing",
-    (query) => {
-      expect(findByQuery(query)).toBeNull();
-    }
-  );
+  it.each([
+    "무한도전",
+    "무한도전 없는 특집 이름",
+    "ab",
+    // 특집 이름의 일부뿐이라 어느 회차인지 알 수 없다.
+    "무한도전 가요제",
+    "무한도전 토토가",
+    "무한도전 하나마나",
+  ])("returns null for %j instead of guessing", (query) => {
+    expect(findByQuery(query)).toBeNull();
+  });
 
   it("only returns episodes that have a video", () => {
     expect(findByQuery("무한도전 텔레파시")?.videoIds.length).toBeGreaterThan(
