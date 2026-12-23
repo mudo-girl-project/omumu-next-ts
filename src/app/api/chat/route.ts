@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
+import {
+  getVideoRecommendation,
+  searchUrl,
+  SEARCH_LABEL,
+  WATCH_LABEL,
+  type ChatTurn,
+} from "@/lib/gemini";
+import { findVideos } from "@/lib/youtube";
+import type { RecommendationCard } from "@/lib/chatHistory";
 
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_CHARS = 2000;
@@ -92,12 +100,38 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const recommendation = await getVideoRecommendation(
+    const { response, reply, recommendations } = await getVideoRecommendation(
       normalizedMessage,
       history
     );
+    const videos = await findVideos(
+      recommendations.map((item) => item.searchQuery)
+    );
+    const cards: RecommendationCard[] = recommendations.map((item, index) => ({
+      title: item.title,
+      reason: item.reason,
+      members: item.members,
+      searchUrl: searchUrl(item.searchQuery),
+      video: videos[index],
+    }));
 
-    return NextResponse.json({ response: recommendation });
+    // 영상을 찾은 추천은 글의 검색 링크도 그 영상으로 바꾼다: 아래 미리보기와 같은 곳을 가리킨다.
+    const linked = cards.reduce(
+      (text, card) =>
+        card.video
+          ? text.replace(
+              `[${SEARCH_LABEL}](${card.searchUrl})`,
+              `[${WATCH_LABEL}](https://www.youtube.com/watch?v=${card.video.id})`
+            )
+          : text,
+      response
+    );
+
+    return NextResponse.json({
+      response: linked,
+      reply,
+      recommendations: cards,
+    });
   } catch (error) {
     console.error("API 오류:", error);
     return NextResponse.json(

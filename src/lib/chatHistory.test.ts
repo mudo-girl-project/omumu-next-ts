@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseChatHistory, serializeChatHistory } from "./chatHistory";
+import {
+  parseChatHistory,
+  parseRecommendationCards,
+  serializeChatHistory,
+} from "./chatHistory";
 
 describe("parseChatHistory", () => {
   it("restores valid persisted messages", () => {
@@ -86,5 +90,125 @@ describe("parseChatHistory", () => {
         '[{"id":"1","content":"추천해줘","isUser":true,"createdAt":8640000000000001}]'
       )
     ).toBeNull();
+  });
+});
+
+describe("parseRecommendationCards", () => {
+  const card = {
+    title: "특집",
+    reason: "이유",
+    members: ["유재석"],
+    searchUrl: "https://www.youtube.com/results?search_query=x",
+    video: null,
+  };
+
+  it("accepts cards with or without a video", () => {
+    const withVideo = {
+      ...card,
+      video: {
+        id: "abc-DEF_123",
+        title: "영상",
+        channel: "채널",
+        duration: "",
+      },
+    };
+
+    expect(parseRecommendationCards([card, withVideo])).toEqual([
+      card,
+      withVideo,
+    ]);
+  });
+
+  it.each([
+    ["a non-YouTube link", { ...card, searchUrl: "javascript:alert(1)" }],
+    [
+      "a malformed video id",
+      {
+        ...card,
+        video: { id: "../evil", title: "", channel: "", duration: "" },
+      },
+    ],
+    ["a missing title", { ...card, title: undefined }],
+  ])("rejects %s", (_, bad) => {
+    expect(parseRecommendationCards([bad])).toBeNull();
+  });
+
+  it("keeps valid cards through a save and reload", () => {
+    const message = {
+      id: "1",
+      content: "글",
+      isUser: false,
+      createdAt: 1,
+      reply: "답",
+      recommendations: [card],
+    };
+
+    expect(parseChatHistory(serializeChatHistory([message]))).toEqual([
+      message,
+    ]);
+  });
+
+  it("drops invalid cards from stored history but keeps the text", () => {
+    const stored = JSON.stringify([
+      {
+        id: "1",
+        content: "글",
+        isUser: false,
+        createdAt: 1,
+        reply: "답",
+        recommendations: [{ ...card, searchUrl: "https://evil.example" }],
+      },
+    ]);
+
+    expect(parseChatHistory(stored)).toEqual([
+      { id: "1", content: "글", isUser: false, createdAt: 1, reply: "답" },
+    ]);
+  });
+});
+
+describe("previews added to an old answer", () => {
+  it("survive a reload even though the answer has no reply field", async () => {
+    const { parseChatHistory, serializeChatHistory } =
+      await import("./chatHistory");
+    const recommendations = [
+      {
+        title: "편",
+        reason: "",
+        members: [],
+        searchUrl: "https://www.youtube.com/results?search_query=a",
+        video: null,
+      },
+    ];
+    const stored = serializeChatHistory([
+      { id: "1", content: "질문", isUser: true, createdAt: 1 },
+      { id: "2", content: "답", isUser: false, createdAt: 2, recommendations },
+    ]);
+
+    expect(parseChatHistory(stored)?.[1].recommendations).toEqual(
+      recommendations
+    );
+  });
+});
+
+describe("extractSearchLinks", () => {
+  it("pulls up to three youtube search queries out of an old answer", async () => {
+    const { extractSearchLinks } = await import("./chatHistory");
+    const link = (query: string) =>
+      `[▶ 유튜브에서 찾아보기](https://www.youtube.com/results?search_query=${query})`;
+    const markdown = [
+      link(encodeURIComponent("무한도전 여드름 브레이크")),
+      link("a+b"),
+      "[다른 곳](https://example.com/results?search_query=x)",
+      link("%E0%A4%A"),
+      link("c"),
+      link("d"),
+    ].join("\n");
+
+    expect(extractSearchLinks(markdown).map((item) => item.query)).toEqual([
+      "무한도전 여드름 브레이크",
+      "a b",
+      "c",
+    ]);
+    expect(extractSearchLinks("링크 없는 글")).toEqual([]);
   });
 });

@@ -32,6 +32,7 @@ cp .env.example .env.local
 - `GEMINI_API_KEY`: Google AI Studio에서 발급한 Gemini API 키
 - `GEMINI_MODEL`: 사용할 모델(기본값: `gemini-helium`)
 - `GEMINI_FALLBACK_MODEL`: 기본 모델이 혼잡(503)·한도 초과(429)이거나 8초 안에 답하지 않을 때 쓰는 예비 모델(기본값: `gemini-3.5-flash-lite`)
+- `YOUTUBE_API_KEY`: 추천마다 실제 영상을 찾아 붙이는 데 쓰는 YouTube Data API v3 키(선택). 없으면 영상 카드 대신 유튜브 검색 링크만 나옵니다. 무료 한도는 하루 검색 약 100회입니다.
 - `ADSENSE_CLIENT`: AdSense publisher ID에서 `ca-pub-`를 제외한 값(광고를 사용할 때만)
 
 Gemini API 키는 [Google AI Studio](https://aistudio.google.com/app/apikey)에서 무료로 발급받을 수 있습니다.
@@ -57,7 +58,8 @@ npm run check  # format:check + lint + test + build
 ## 주요 기능
 
 - 질문에 맞는 편을 몇 개 추천하고 고른 이유를 함께 알려줍니다.
-- 추천 제목을 누르면 유튜브 검색 결과로 이동합니다. 영상 주소를 모델이 지어내지 않도록 검색어만 받아 서버에서 링크를 만듭니다.
+- 추천마다 유튜브에서 실제 영상을 찾아 썸네일 카드로 보여 주고, 누르면 유튜브 영상 페이지로 이동합니다. 영상 주소를 모델이 지어내지 않도록 검색어만 받아 서버가 찾습니다.
+- 분위기와 멤버를 골라 바로 추천받을 수 있고, 첫 화면에는 많이 찾는 편이 썸네일로 깔려 있습니다.
 - 직전 대화를 함께 보내므로 "그거 말고 다른 편"처럼 이어서 물을 수 있습니다.
 - 대화 기록은 브라우저(localStorage)에만 저장됩니다.
 - AI가 고른 추천이라 편 이름이나 내용이 틀릴 수 있습니다.
@@ -77,17 +79,21 @@ omumu-next-ts/
 │   ├── app/
 │   │   ├── about/page.tsx       # 소개 페이지
 │   │   ├── api/chat/route.ts    # 채팅 API (입력 검증 후 Gemini 호출)
+│   │   ├── api/videos/route.ts  # 예전 답변의 영상 미리보기 찾기
 │   │   ├── globals.css          # 색상·폰트
 │   │   ├── layout.tsx           # 루트 레이아웃
 │   │   └── page.tsx             # 메인 페이지
 │   ├── components/
-│   │   ├── Chatbot.tsx          # 대화 상태, 요청, 기록 복원
-│   │   ├── ChatWelcome.tsx      # 첫 화면과 추천 질문
+│   │   ├── Chatbot.tsx          # 검색 상태, 요청, 결과 목록, 기록 복원
+│   │   ├── ChatWelcome.tsx      # 분위기·멤버 고르기
 │   │   ├── ChatInput.tsx        # 입력창
-│   │   ├── ChatMessage.tsx      # 메시지 말풍선
+│   │   ├── ChatMessage.tsx      # 답변 (영상 카드 또는 글)
+│   │   ├── VideoCard.tsx        # 추천 영상 카드 (썸네일, 유튜브 링크)
+│   │   ├── PopularVideos.tsx    # 많이 찾는 편 (고정 목록)
 │   │   └── Logo.tsx             # 로고 (SVG)
 │   └── lib/
 │       ├── gemini.ts            # 프롬프트, 모델 호출, 답변 형식
+│       ├── youtube.ts           # 검색어로 실제 영상 찾기
 │       └── chatHistory.ts       # 대화 기록 저장 형식
 └── .env.local                   # 환경 변수 (직접 만들어야 함)
 ```
@@ -140,11 +146,14 @@ fix(api): validate request body in /api/chat route
 
 ## 컬러 팔레트
 
-| 색상        | Hex       | 용도              |
-| ----------- | --------- | ----------------- |
-| Ivory       | `#E8E4DE` | 메인 배경         |
-| Ivory Light | `#F2F0EB` | 밝은 배경         |
-| Ivory Dark  | `#D9D4CC` | 테두리, 음영      |
-| Brown       | `#4A4039` | 메인 텍스트, 버튼 |
-| Brown Light | `#6B5D52` | 보조 텍스트       |
-| Brown Dark  | `#352E28` | 강조, 푸터        |
+| 이름        | Hex       | 용도                       |
+| ----------- | --------- | -------------------------- |
+| Paper       | `#151515` | 페이지 배경                |
+| Paper Light | `#222222` | 카드, 입력창               |
+| Paper Dark  | `#333333` | 테두리, 로딩 뼈대          |
+| Ink         | `#E8E8E3` | 글자                       |
+| Ink Light   | `#A8A8A0` | 보조 글자                  |
+| Ink Dark    | `#FFFFFF` | 강조 글자                  |
+| Accent      | `#FFD400` | 내 말풍선, 버튼, 로고      |
+| On Accent   | `#151515` | 노랑 위의 글자             |
+| Line        | `#F5F5F0` | 스티커 테두리, 포커스 표시 |

@@ -14,6 +14,8 @@ import {
   formatRecommendation,
   getVideoRecommendation,
   parseRecommendationReply,
+  SEARCH_LABEL,
+  searchUrl,
 } from "./gemini";
 
 const reply = {
@@ -55,10 +57,24 @@ describe("formatRecommendation", () => {
   it("builds the YouTube search link from the query instead of trusting a model URL", () => {
     const markdown = formatRecommendation(reply);
 
+    expect(markdown).toContain("### 1. 무한상사 야유회");
     expect(markdown).toContain(
-      `### 1. [무한상사 야유회](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
+      `[▶ 유튜브에서 찾아보기](https://www.youtube.com/results?search_query=${encodeURIComponent("무한도전 무한상사 야유회")})`
     );
     expect(markdown).toContain("출연: 유재석, 박명수");
+  });
+
+  it("writes the search link exactly as the route looks it up to swap in a found video", () => {
+    const item = {
+      title: "특집 (2009)",
+      members: [],
+      reason: "이유",
+      searchQuery: "무한도전 [특집] (2009)",
+    };
+
+    expect(
+      formatRecommendation({ reply: "답", recommendations: [item] })
+    ).toContain(`[${SEARCH_LABEL}](${searchUrl(item.searchQuery)})`);
   });
 
   it("returns only the reply when there is nothing to recommend", () => {
@@ -86,7 +102,7 @@ describe("formatRecommendation", () => {
       });
       const lines = markdown.split("\n").filter(Boolean);
 
-      expect(lines[1]).toMatch(/^### 1\. \[특집\]\(https:/);
+      expect(lines[1]).toBe("### 1. 특집");
       expect(lines.slice(2).join("")).not.toMatch(/^(#|-|>|\d+\.)/);
     }
   );
@@ -151,7 +167,9 @@ describe("getVideoRecommendation", () => {
       { isUser: false, content: "무한상사" },
     ]);
 
-    expect(result).toBe(formatRecommendation(reply));
+    expect(result.response).toBe(formatRecommendation(reply));
+    expect(result.reply).toBe(reply.reply);
+    expect(result.recommendations).toHaveLength(reply.recommendations.length);
     expect(generateContent.mock.calls[0][0].model).toBe("gemini-helium");
     expect(generateContent.mock.calls[0][0].contents).toEqual([
       { role: "user", parts: [{ text: "웃긴 거" }] },
@@ -167,7 +185,7 @@ describe("getVideoRecommendation", () => {
         .mockRejectedValueOnce(Object.assign(new Error("busy"), { status }))
         .mockResolvedValueOnce({ text: JSON.stringify(reply) });
 
-      await expect(getVideoRecommendation("추천")).resolves.toContain(
+      expect((await getVideoRecommendation("추천")).response).toContain(
         "무한상사 야유회"
       );
       expect(generateContent.mock.calls[1][0].model).toBe(
@@ -183,7 +201,7 @@ describe("getVideoRecommendation", () => {
       )
       .mockResolvedValueOnce({ text: JSON.stringify(reply) });
 
-    await expect(getVideoRecommendation("추천")).resolves.toContain(
+    expect((await getVideoRecommendation("추천")).response).toContain(
       "무한상사 야유회"
     );
     expect(generateContent).toHaveBeenCalledTimes(2);
