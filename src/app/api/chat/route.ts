@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getVideoRecommendation,
-  searchUrl,
-  SEARCH_LABEL,
-  WATCH_LABEL,
-  type ChatTurn,
-} from "@/lib/gemini";
-import { findVideos } from "@/lib/youtube";
-import type { RecommendationCard } from "@/lib/chatHistory";
+import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
+import { toAnswer } from "@/lib/answer";
+import { parseSeen } from "@/lib/episodes";
+import { allowChat } from "@/lib/rateLimit";
+import { isOwnJsonRequest } from "@/lib/requestGuard";
 
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_CHARS = 2000;
@@ -51,6 +47,22 @@ function parseHistory(value: unknown): ChatTurn[] | null {
 }
 
 export async function POST(request: NextRequest) {
+  // 다른 사이트의 페이지가 방문자 이름으로 모델을 부르지 못하게 한다.
+  if (!isOwnJsonRequest(request)) {
+    return NextResponse.json(
+      { error: "허용되지 않은 요청이에요." },
+      { status: 403 }
+    );
+  }
+
+  // 모델 호출은 요금과 한도를 쓴다. 본문을 읽기 전에 막는다.
+  if (!allowChat(request.headers)) {
+    return NextResponse.json(
+      { error: "질문이 너무 잦아요. 잠시 뒤에 다시 물어봐 주세요." },
+      { status: 429, headers: { "Retry-After": "60" } }
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -99,44 +111,63 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
-    const { response, reply, recommendations } = await getVideoRecommendation(
-      normalizedMessage,
-      history
-    );
-    const videos = await findVideos(
-      recommendations.map((item) => item.searchQuery)
-    );
-    const cards: RecommendationCard[] = recommendations.map((item, index) => ({
-      title: item.title,
-      reason: item.reason,
-      members: item.members,
-      searchUrl: searchUrl(item.searchQuery),
-      video: videos[index],
-    }));
+  const seen = parseSeen((body as { seen?: unknown }).seen);
+  const startedAt = Date.now();
+  const encoder = new TextEncoder();
 
-    // 영상을 찾은 추천은 글의 검색 링크도 그 영상으로 바꾼다: 아래 미리보기와 같은 곳을 가리킨다.
-    const linked = cards.reduce(
-      (text, card) =>
-        card.video
-          ? text.replace(
-              `[${SEARCH_LABEL}](${card.searchUrl})`,
-              `[${WATCH_LABEL}](https://www.youtube.com/watch?v=${card.video.id})`
-            )
-          : text,
-      response
-    );
+  // 답 글이 오는 대로 한 줄에 JSON 하나씩 보낸다: {"reply"} 여러 번, 끝에 {"done"} 또는 {"error"}.
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: unknown) => {
+        // 사용자가 떠난 뒤에는 보낼 곳이 없다.
+        if (request.signal.aborted) return;
+        controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      };
 
-    return NextResponse.json({
-      response: linked,
-      reply,
-      recommendations: cards,
-    });
-  } catch (error) {
-    console.error("API 오류:", error);
-    return NextResponse.json(
-      { error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요." },
-      { status: 502 }
-    );
-  }
+      try {
+        const { response, reply, recommendations, model } =
+          await getVideoRecommendation(normalizedMessage, history, {
+            seen,
+            signal: request.signal,
+            onReply: (text) => send({ reply: text }),
+          });
+        const answer = await toAnswer({ response, reply, recommendations });
+
+        // 사용 기록: 질문 내용은 남기지 않고 수치만 남긴다.
+        console.info(
+          JSON.stringify({
+            event: "chat",
+            // 예비 모델로 넘어간 비율을 볼 수 있게 답한 모델을 남긴다.
+            model,
+            recommendations: answer.recommendations.length,
+            videos: answer.recommendations.filter((card) => card.video).length,
+            ms: Date.now() - startedAt,
+          })
+        );
+        send({ done: answer });
+      } catch (error) {
+        if (request.signal.aborted) return;
+        console.error("API 오류:", error);
+        // 이미 200 으로 보내기 시작했으므로 실패는 줄로 알린다.
+        send({
+          error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
+        });
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          // 사용자가 먼저 끊었으면 이미 닫혀 있다.
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      // 프록시가 모아서 한꺼번에 보내지 않게 한다.
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

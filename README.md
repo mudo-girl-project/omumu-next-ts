@@ -32,7 +32,7 @@ cp .env.example .env.local
 - `GEMINI_API_KEY`: Google AI Studio에서 발급한 Gemini API 키
 - `GEMINI_MODEL`: 사용할 모델(기본값: `gemini-helium`)
 - `GEMINI_FALLBACK_MODEL`: 기본 모델이 혼잡(503)·한도 초과(429)이거나 8초 안에 답하지 않을 때 쓰는 예비 모델(기본값: `gemini-3.5-flash-lite`)
-- `YOUTUBE_API_KEY`: 추천마다 실제 영상을 찾아 붙이는 데 쓰는 YouTube Data API v3 키(선택). 없으면 영상 카드 대신 유튜브 검색 링크만 나옵니다. 무료 한도는 하루 검색 약 100회입니다.
+- `YOUTUBE_API_KEY`: 영상 카드에 유튜브 제목·길이를 넣고 내려간 영상을 걸러내는 데 쓰는 YouTube Data API v3 키(선택). 답변 하나에 1 unit을 씁니다(검색은 하지 않습니다). 없어도 영상 카드는 나오고, 제목 자리에 회차 제목이 들어갑니다.
 - `ADSENSE_CLIENT`: AdSense publisher ID에서 `ca-pub-`를 제외한 값(광고를 사용할 때만)
 
 Gemini API 키는 [Google AI Studio](https://aistudio.google.com/app/apikey)에서 무료로 발급받을 수 있습니다.
@@ -58,7 +58,9 @@ npm run check  # format:check + lint + test + build
 ## 주요 기능
 
 - 질문에 맞는 편을 몇 개 추천하고 고른 이유를 함께 알려줍니다.
-- 추천마다 유튜브에서 실제 영상을 찾아 썸네일 카드로 보여 주고, 누르면 유튜브 영상 페이지로 이동합니다. 영상 주소를 모델이 지어내지 않도록 검색어만 받아 서버가 찾습니다.
+- 추천은 회차 목록(`src/data/episodes.json`, 563회차) 안에서만 고릅니다. 모델은 회차 번호만 내고, 제목·방영일·영상은 서버가 데이터에서 붙입니다. 목록에 없는 번호는 버립니다.
+- 추천마다 그 회차의 유튜브 영상을 썸네일 카드로 보여 주고, 누르면 유튜브 영상 페이지로 이동합니다. 영상이 없는 회차는 유튜브 검색 링크가 붙습니다.
+- 한 주소에서 보낼 수 있는 질문 수를 제한합니다(1분 8번, 하루 150번).
 - 분위기와 멤버를 골라 바로 추천받을 수 있고, 첫 화면에는 많이 찾는 편이 썸네일로 깔려 있습니다.
 - 직전 대화를 함께 보내므로 "그거 말고 다른 편"처럼 이어서 물을 수 있습니다.
 - 대화 기록은 브라우저(localStorage)에만 저장됩니다.
@@ -89,11 +91,13 @@ omumu-next-ts/
 │   │   ├── ChatInput.tsx        # 입력창
 │   │   ├── ChatMessage.tsx      # 답변 (영상 카드 또는 글)
 │   │   ├── VideoCard.tsx        # 추천 영상 카드 (썸네일, 유튜브 링크)
-│   │   ├── PopularVideos.tsx    # 많이 찾는 편 (고정 목록)
+│   │   ├── PopularVideos.tsx    # 많이 찾는 편 (영상은 회차 데이터에서)
 │   │   └── Logo.tsx             # 로고 (SVG)
 │   └── lib/
 │       ├── gemini.ts            # 프롬프트, 모델 호출, 답변 형식
-│       ├── youtube.ts           # 검색어로 실제 영상 찾기
+│       ├── episodes.ts          # 회차 목록, 줄거리 찾기 (서버 전용)
+│       ├── youtube.ts           # 회차 영상의 제목·길이 받기
+│       ├── rateLimit.ts         # 호출 횟수 제한
 │       └── chatHistory.ts       # 대화 기록 저장 형식
 └── .env.local                   # 환경 변수 (직접 만들어야 함)
 ```

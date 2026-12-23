@@ -45,7 +45,7 @@ describe("ChatMessage", () => {
     expect(html).toContain("1시간 15분");
     expect(html).toContain("https://www.youtube.com/watch?v=abcdefghijk");
     // 영상을 못 찾은 편은 미리보기를 만들지 않는다.
-    expect(html.match(/<li class="rise"/g)).toHaveLength(1);
+    expect(html.match(/<li class="rise/g)).toHaveLength(1);
     expect(html).not.toContain("search_query=b");
   });
 
@@ -72,5 +72,33 @@ describe("ChatMessage", () => {
         throw new Error("denied");
       })
     ).toBe("복사하지 못했어요");
+  });
+
+  it("offers a seen toggle only on cards that know their episode", () => {
+    const card = (id: string, episode?: number) => ({
+      title: `특집 ${id}`,
+      reason: "",
+      members: [],
+      searchUrl: "https://www.youtube.com/results?search_query=x",
+      video: { id, title: "영상", channel: "", duration: "" },
+      ...(episode && { episode }),
+    });
+    const html = renderToStaticMarkup(
+      <ChatMessage
+        message="답"
+        recommendations={[
+          card("aaaaaaaaaaa", 110),
+          card("bbbbbbbbbbb", 250),
+          card("ccccccccccc"),
+        ]}
+        seen={[250]}
+        onSeen={() => {}}
+      />
+    );
+
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    // 채널 이름을 받지 못한 영상은 "YouTube"만 적는다.
+    expect(html).not.toContain("YouTube · ");
   });
 });

@@ -3,9 +3,6 @@ import type { Video } from "./chatHistory";
 const API = "https://www.googleapis.com/youtube/v3";
 const TIMEOUT_MS = 4_000;
 
-// shortcut: 인스턴스 메모리 캐시라 서버가 다시 뜨면 비워진다, 하루 한도(검색 약 100회)에 걸리면 외부 저장소로 옮긴다.
-const cache = new Map<string, string>();
-
 /** "PT1H15M38S" → "1시간 15분" */
 export function formatDuration(iso: string): string {
   const [, h, m, s] = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso) ?? [];
@@ -32,62 +29,30 @@ async function get(path: string, params: Record<string, string>, key: string) {
   return response.json();
 }
 
-async function searchVideoId(
-  query: string,
-  key: string
-): Promise<string | null> {
-  const cached = cache.get(query);
-
-  if (cached) return cached;
-
-  const data = await get(
-    "search",
-    {
-      part: "id",
-      type: "video",
-      maxResults: "1",
-      videoEmbeddable: "true",
-      regionCode: "KR",
-      relevanceLanguage: "ko",
-      q: query,
-    },
-    key
-  );
-  const id: unknown = data?.items?.[0]?.id?.videoId;
-
-  if (typeof id !== "string") return null;
-
-  cache.set(query, id);
-  return id;
-}
+// 회차 하나에서 확인해 볼 영상 수. 앞의 영상이 내려갔으면 다음 것을 쓴다.
+const CANDIDATES = 3;
 
 /**
- * 검색어마다 실제 영상을 하나씩 찾는다. 결과는 queries 와 같은 순서이고, 못 찾으면 null.
- * 키가 없거나 유튜브가 실패해도 예외를 던지지 않는다: 추천 글은 영상 없이도 쓸 수 있다.
+ * 회차마다 후보 영상 ID 묶음을 받아, 지금 볼 수 있는 첫 영상을 하나씩 돌려준다. 결과는 groups 와 같은 순서다.
+ * 검색(100 units)을 쓰지 않는다: ID 는 회차 데이터에 있고, 제목·길이만 videos.list(1 unit)로 받는다.
+ * 키가 없거나 유튜브가 실패하면 첫 후보를 제목 없이 돌려준다: 썸네일과 링크는 ID 만으로 만들 수 있다.
  */
-export async function findVideos(queries: string[]): Promise<(Video | null)[]> {
+export async function findVideos(
+  groups: string[][]
+): Promise<(Video | null)[]> {
   const key = process.env.YOUTUBE_API_KEY;
+  const unchecked = () =>
+    groups.map((ids) =>
+      ids.length ? { id: ids[0], title: "", channel: "", duration: "" } : null
+    );
+  const wanted = groups.flatMap((ids) => ids.slice(0, CANDIDATES));
 
-  if (!key || queries.length === 0) return queries.map(() => null);
+  if (!key || wanted.length === 0) return unchecked();
 
   try {
-    const ids = await Promise.all(
-      queries.map((query) =>
-        searchVideoId(query, key).catch((error) => {
-          // 키 오류나 한도 초과(403)를 알 수 있게 남긴다.
-          console.error("YouTube 검색 오류:", error);
-          return null;
-        })
-      )
-    );
-    const found = [...new Set(ids.filter((id): id is string => id !== null))];
-
-    if (found.length === 0) return queries.map(() => null);
-
-    // 검색 결과의 제목은 HTML 이스케이프돼 있어, 제목·길이는 videos 에서 한 번에 받는다.
     const data = await get(
       "videos",
-      { part: "snippet,contentDetails", id: found.join(",") },
+      { part: "snippet,contentDetails", id: wanted.join(",") },
       key
     );
     const byId = new Map<string, Video>();
@@ -107,17 +72,17 @@ export async function findVideos(queries: string[]): Promise<(Video | null)[]> {
       }
     }
 
-    return ids.map((id, index) => {
-      const video = id ? byId.get(id) : undefined;
-
-      // 삭제·비공개된 영상은 다음 요청에서 다시 찾도록 캐시에서 지운다.
-      if (id && !video) cache.delete(queries[index]);
-
-      // 두 검색어가 같은 영상을 찾으면 같은 카드가 두 장 나오므로 처음 것만 쓴다.
-      return (ids.indexOf(id) === index && video) || null;
-    });
+    // 삭제·비공개된 영상은 응답에 없다. 후보가 모두 없으면 카드 없이 검색 링크만 남는다.
+    return groups.map(
+      (ids) =>
+        ids
+          .slice(0, CANDIDATES)
+          .map((id) => byId.get(id))
+          .find(Boolean) ?? null
+    );
   } catch (error) {
+    // 키 오류나 한도 초과(403)를 알 수 있게 남긴다.
     console.error("YouTube 오류:", error);
-    return queries.map(() => null);
+    return unchecked();
   }
 }

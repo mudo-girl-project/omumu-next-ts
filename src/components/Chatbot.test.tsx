@@ -14,7 +14,7 @@ describe("Chatbot", () => {
     expect(html).toContain("분위기");
     expect(html).toContain("추격전");
     expect(html).toContain("유재석");
-    expect(html).toContain("아무거나 추천 받기");
+    expect(html).toContain("아무거나 한 편 뽑기");
   });
 
   it("builds the prompt from the picked mood and member", () => {
@@ -27,7 +27,11 @@ describe("Chatbot", () => {
   });
 
   it("labels the conversation and fills the first screen with popular episodes", () => {
-    const html = renderToStaticMarkup(<Chatbot />);
+    const html = renderToStaticMarkup(
+      <Chatbot
+        popular={[{ id: "Bt5RoYOrkmY", title: "돈가방", tag: "추격전" }]}
+      />
+    );
 
     expect(html).toContain('aria-label="대화 내용"');
     expect(html).toContain('aria-busy="false"');
@@ -75,6 +79,7 @@ describe("Chatbot", () => {
             { isUser: true, content: "웃긴 편" },
             { isUser: false, content: "무한상사" },
           ],
+          seen: [],
         })
       );
       return Response.json({ response: "무한도전 추천" });
@@ -131,5 +136,100 @@ describe("Chatbot", () => {
     await expect(requestChatReply("추천", [], malformed)).rejects.toThrow(
       "답변을 읽지 못했어요."
     );
+  });
+
+  it("reads a streamed answer line by line and reports the reply as it grows", async () => {
+    const lines = [
+      { reply: "골랐" },
+      { reply: "골랐어요." },
+      {
+        done: {
+          response: "골랐어요.",
+          reply: "골랐어요.",
+          recommendations: [],
+        },
+      },
+    ]
+      .map((line) => `${JSON.stringify(line)}\n`)
+      .join("");
+    const bytes = new TextEncoder().encode(lines);
+    // 줄 한가운데(한글 글자 한가운데 포함)에서 잘린 조각으로 보낸다.
+    const streamed: typeof fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (let i = 0; i < bytes.length; i += 5) {
+              controller.enqueue(bytes.slice(i, i + 5));
+            }
+            controller.close();
+          },
+        }),
+        { headers: { "content-type": "application/x-ndjson; charset=utf-8" } }
+      );
+    const seen: string[] = [];
+
+    expect(
+      await requestChatReply("추천", [], streamed, {
+        onReply: (reply) => seen.push(reply),
+      })
+    ).toEqual({
+      content: "골랐어요.",
+      reply: "골랐어요.",
+      recommendations: [],
+    });
+    expect(seen).toEqual(["골랐", "골랐어요."]);
+  });
+
+  it("fails when the stream reports an error or ends without an answer", async () => {
+    const stream =
+      (text: string): typeof fetch =>
+      async () =>
+        new Response(text, {
+          headers: { "content-type": "application/x-ndjson" },
+        });
+
+    await expect(
+      requestChatReply(
+        "추천",
+        [],
+        stream('{"reply":"골"}\n{"error":"실패했어요."}\n')
+      )
+    ).rejects.toThrow("실패했어요.");
+    await expect(
+      requestChatReply("추천", [], stream('{"reply":"골"}\n'))
+    ).rejects.toThrow("답변을 읽지 못했어요.");
+  });
+
+  it("asks the pick endpoint without a model when picking at random", async () => {
+    const calls: [string, unknown][] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      calls.push([String(input), JSON.parse(String(init?.body))]);
+      return Response.json({
+        response: "답",
+        reply: "답",
+        recommendations: [],
+      });
+    };
+
+    await requestChatReply("아무거나", [], fetcher, {
+      random: true,
+      seen: [3],
+    });
+    await requestChatReply("추천", [], fetcher, { seen: [3] });
+
+    expect(calls).toEqual([
+      ["/api/pick", { seen: [3] }],
+      ["/api/chat", { message: "추천", history: [], seen: [3] }],
+    ]);
+  });
+
+  it("keeps the status code so a rate-limit notice can be shown as written", async () => {
+    const limited: typeof fetch = async () =>
+      Response.json({ error: "질문이 너무 잦아요." }, { status: 429 });
+
+    await expect(requestChatReply("추천", [], limited)).rejects.toMatchObject({
+      message: "질문이 너무 잦아요.",
+      cause: 429,
+    });
   });
 });
