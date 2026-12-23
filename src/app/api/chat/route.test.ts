@@ -169,6 +169,7 @@ describe("POST /api/chat", () => {
     ]);
     expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", [], {
       seen: [],
+      signal: expect.any(AbortSignal),
       onReply: expect.any(Function),
     });
   });
@@ -209,6 +210,23 @@ describe("POST /api/chat", () => {
     expect(sent[2].done.reply).toBe("골랐어요.");
     // 본 회차는 목록에 있는 번호만 모델로 넘긴다.
     expect(mockRecommendation.mock.calls[0][2]?.seen).toEqual([250]);
+  });
+
+  it("refuses a call from another site's page before calling the model", async () => {
+    const response = await POST(
+      new NextRequest("http://localhost/api/chat", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://evil.example",
+          host: "localhost",
+        },
+        body: '{"message": "추천해줘"}',
+      })
+    );
+
+    expect(response.status).toBe(403);
+    expect(mockRecommendation).not.toHaveBeenCalled();
   });
 
   it("refuses with 429 before calling the model when asked too often", async () => {

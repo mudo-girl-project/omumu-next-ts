@@ -48,6 +48,16 @@ export function allowChat(headers: Headers, now = Date.now()): boolean {
   );
 }
 
+/** 모델 없이 한 편 뽑기: 한 주소에서 1분에 20번, 하루 300번까지. 뽑을 때마다 유튜브 조회 한도를 1 쓴다. */
+export function allowPick(headers: Headers, now = Date.now()): boolean {
+  const key = clientKey(headers);
+
+  return (
+    allow(`pick:m:${key}`, 20, MINUTE, now) &&
+    allow(`pick:d:${key}`, 300, DAY, now)
+  );
+}
+
 /** 예전 답변의 영상 조회: 한 주소에서 1분에 30번까지. */
 export function allowVideos(headers: Headers, now = Date.now()): boolean {
   return allow(`videos:${clientKey(headers)}`, 30, MINUTE, now);

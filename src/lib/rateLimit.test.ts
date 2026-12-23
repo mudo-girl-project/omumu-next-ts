@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allow, allowChat, clientKey } from "./rateLimit";
+import { allow, allowChat, allowPick, clientKey } from "./rateLimit";
 
 describe("allow", () => {
   it("allows up to the limit, then refuses until the window ends", () => {
@@ -40,5 +40,16 @@ describe("allowChat", () => {
 
     expect(calls.filter(Boolean)).toHaveLength(8);
     expect(allowChat(headers, 60_000)).toBe(true);
+  });
+});
+
+describe("allowPick", () => {
+  it("lets one address pick 20 times a minute, apart from chat", () => {
+    const headers = new Headers({ "x-forwarded-for": "8.8.8.8" });
+    const calls = Array.from({ length: 21 }, () => allowPick(headers, 0));
+
+    expect(calls.filter(Boolean)).toHaveLength(20);
+    expect(allowChat(headers, 0)).toBe(true);
+    expect(allowPick(headers, 60_000)).toBe(true);
   });
 });

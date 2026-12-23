@@ -3,6 +3,7 @@ import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
 import { toAnswer } from "@/lib/answer";
 import { parseSeen } from "@/lib/episodes";
 import { allowChat } from "@/lib/rateLimit";
+import { isOwnJsonRequest } from "@/lib/requestGuard";
 
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_CHARS = 2000;
@@ -46,6 +47,14 @@ function parseHistory(value: unknown): ChatTurn[] | null {
 }
 
 export async function POST(request: NextRequest) {
+  // 다른 사이트의 페이지가 방문자 이름으로 모델을 부르지 못하게 한다.
+  if (!isOwnJsonRequest(request)) {
+    return NextResponse.json(
+      { error: "허용되지 않은 요청이에요." },
+      { status: 403 }
+    );
+  }
+
   // 모델 호출은 요금과 한도를 쓴다. 본문을 읽기 전에 막는다.
   if (!allowChat(request.headers)) {
     return NextResponse.json(
@@ -109,13 +118,17 @@ export async function POST(request: NextRequest) {
   // 답 글이 오는 대로 한 줄에 JSON 하나씩 보낸다: {"reply"} 여러 번, 끝에 {"done"} 또는 {"error"}.
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (line: unknown) =>
+      const send = (line: unknown) => {
+        // 사용자가 떠난 뒤에는 보낼 곳이 없다.
+        if (request.signal.aborted) return;
         controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      };
 
       try {
         const { response, reply, recommendations, model } =
           await getVideoRecommendation(normalizedMessage, history, {
             seen,
+            signal: request.signal,
             onReply: (text) => send({ reply: text }),
           });
         const answer = await toAnswer({ response, reply, recommendations });
@@ -133,13 +146,18 @@ export async function POST(request: NextRequest) {
         );
         send({ done: answer });
       } catch (error) {
+        if (request.signal.aborted) return;
         console.error("API 오류:", error);
         // 이미 200 으로 보내기 시작했으므로 실패는 줄로 알린다.
         send({
           error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
         });
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // 사용자가 먼저 끊었으면 이미 닫혀 있다.
+        }
       }
     },
   });

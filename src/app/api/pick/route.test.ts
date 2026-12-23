@@ -8,7 +8,7 @@ vi.mock("@/lib/youtube", () => ({
     )
   ),
 }));
-vi.mock("@/lib/rateLimit", () => ({ allowVideos: vi.fn(() => true) }));
+vi.mock("@/lib/rateLimit", () => ({ allowPick: vi.fn(() => true) }));
 // 모델을 부르지 않는다는 것을 확인하려고 SDK 를 막아 둔다.
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class {
@@ -22,7 +22,7 @@ vi.mock("@google/genai", () => ({
 
 import { POST } from "./route";
 import { episodes, getEpisode } from "@/lib/episodes";
-import { allowVideos } from "@/lib/rateLimit";
+import { allowPick } from "@/lib/rateLimit";
 
 const post = (body: string, headers: Record<string, string> = {}) =>
   POST(
@@ -55,14 +55,21 @@ describe("POST /api/pick", () => {
   });
 
   it("skips episodes the user has seen", async () => {
-    const watchable = episodes.filter((episode) => episode.videoIds.length);
-    const [last, ...seen] = watchable.map((episode) => episode.no).reverse();
-    const data = await (
-      await post(JSON.stringify({ seen: seen.slice(0, 200) }))
-    ).json();
+    const [first, second] = episodes.filter(
+      (episode) => episode.videoIds.length
+    );
+    // 항상 남은 것 중 맨 앞을 뽑게 한다.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const pick = async (body: object) =>
+      (await (await post(JSON.stringify(body))).json()).recommendations[0]
+        .episode;
 
-    expect(seen.slice(0, 200)).not.toContain(data.recommendations[0].episode);
-    expect(last).toBeGreaterThan(0);
+    try {
+      expect(await pick({})).toBe(first.no);
+      expect(await pick({ seen: [first.no] })).toBe(second.no);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it.each<Record<string, string>>([
@@ -73,7 +80,7 @@ describe("POST /api/pick", () => {
   });
 
   it("refuses with 429 when called too often", async () => {
-    vi.mocked(allowVideos).mockReturnValueOnce(false);
+    vi.mocked(allowPick).mockReturnValueOnce(false);
 
     expect((await post("{}")).status).toBe(429);
   });

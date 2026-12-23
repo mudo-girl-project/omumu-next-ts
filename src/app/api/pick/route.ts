@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { toAnswer } from "@/lib/answer";
 import { parseSeen, pickRandom } from "@/lib/episodes";
 import { formatRecommendation, resolveRecommendations } from "@/lib/gemini";
-import { allowVideos } from "@/lib/rateLimit";
+import { allowPick } from "@/lib/rateLimit";
 import { isOwnJsonRequest } from "@/lib/requestGuard";
 
 /**
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!allowVideos(request.headers)) {
+  if (!allowPick(request.headers)) {
     return NextResponse.json(
       { error: "요청이 너무 잦아요. 잠시 뒤에 다시 눌러 주세요." },
       { status: 429, headers: { "Retry-After": "60" } }

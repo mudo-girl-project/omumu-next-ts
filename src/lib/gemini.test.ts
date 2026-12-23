@@ -372,6 +372,45 @@ describe("getVideoRecommendation", () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
+  it("treats a silent primary as a timeout however the SDK reports our abort", async () => {
+    vi.useFakeTimers();
+
+    try {
+      generateContent
+        // 기본 모델은 답이 없고, 끊으면 이름 없는 오류를 낸다.
+        .mockImplementationOnce(
+          ({ config }) =>
+            new Promise((_resolve, reject) =>
+              config.abortSignal.addEventListener("abort", () =>
+                reject(new Error("socket closed"))
+              )
+            )
+        )
+        .mockRejectedValueOnce(
+          Object.assign(new Error("busy"), { status: 503 })
+        );
+
+      const pending = getVideoRecommendation("추천").catch((error) => error);
+
+      await vi.advanceTimersByTimeAsync(8_000);
+      // 시간 초과로 다뤄야 다시 해 볼 만한 실패로 남는다 (이름 없는 오류였다면 예비 모델을 기다리지 않고 끝난다).
+      expect((await pending).name).toBe("TimeoutError");
+      expect(generateContent).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not start over when the answer stalls until the overall timeout", async () => {
+    generateContent.mockResolvedValueOnce([
+      { text: '{"reply":"안' },
+      Object.assign(new Error("timeout"), { name: "TimeoutError" }),
+    ]);
+
+    await expect(getVideoRecommendation("추천")).rejects.toThrow("timeout");
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it("sends the fallback alongside a slow primary and uses whichever answers first", async () => {
     vi.useFakeTimers();
 
@@ -397,7 +436,13 @@ describe("getVideoRecommendation", () => {
 
       await vi.advanceTimersByTimeAsync(1);
       expect(generateContent).toHaveBeenCalledTimes(2);
+      const warn = vi.spyOn(console, "warn");
+
       expect((await pending).model).toBe("gemini-3.5-flash-lite");
+      // 진 쪽을 끊은 것을 실패로 기록하지 않는다.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
       // 답을 받은 뒤에는 기본 모델 요청을 끊는다.
       expect(generateContent.mock.calls[0][0].config.abortSignal.aborted).toBe(
         true

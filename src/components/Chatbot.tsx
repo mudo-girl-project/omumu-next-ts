@@ -41,30 +41,35 @@ async function readReplyStream(
   let buffer = "";
   let answer: unknown;
 
-  for (;;) {
-    const { value, done } = await reader.read();
-    const lines = (buffer + decoder.decode(value, { stream: !done })).split(
-      "\n"
-    );
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      const lines = (buffer + decoder.decode(value, { stream: !done })).split(
+        "\n"
+      );
 
-    // 마지막 조각은 아직 다 오지 않은 줄일 수 있다.
-    buffer = done ? "" : (lines.pop() ?? "");
+      // 마지막 조각은 아직 다 오지 않은 줄일 수 있다.
+      buffer = done ? "" : (lines.pop() ?? "");
 
-    for (const line of lines) {
-      if (!line.trim()) continue;
+      for (const line of lines) {
+        if (!line.trim()) continue;
 
-      const data = JSON.parse(line) as {
-        reply?: unknown;
-        done?: unknown;
-        error?: unknown;
-      };
+        const data = JSON.parse(line) as {
+          reply?: unknown;
+          done?: unknown;
+          error?: unknown;
+        };
 
-      if (typeof data.error === "string") throw new Error(data.error);
-      if (typeof data.reply === "string") onReply?.(data.reply);
-      if (data.done !== undefined) answer = data.done;
+        if (typeof data.error === "string") throw new Error(data.error);
+        if (typeof data.reply === "string") onReply?.(data.reply);
+        if (data.done !== undefined) answer = data.done;
+      }
+
+      if (done) return answer;
     }
-
-    if (done) return answer;
+  } finally {
+    // 오류로 그만 읽을 때 연결을 붙잡아 두지 않는다. 다 읽은 뒤에는 아무 일도 하지 않는다.
+    void reader.cancel().catch(() => {});
   }
 }
 

@@ -317,7 +317,10 @@ export async function getVideoRecommendation(
   {
     seen,
     onReply,
+    signal,
   }: {
+    /** 사용자가 떠나면 모델 호출도 끊는다. */
+    signal?: AbortSignal;
     /** 사용자가 봤다고 표시한 회차 */
     seen?: number[];
     /** 답 글(reply)이 길어질 때마다 그때까지의 글 전체로 불린다. */
@@ -363,6 +366,7 @@ export async function getVideoRecommendation(
           abortSignal: AbortSignal.any([
             controller.signal,
             AbortSignal.timeout(TOTAL_TIMEOUT_MS),
+            ...(signal ? [signal] : []),
           ]),
           // 기본 모델은 SDK 재시도 없이 바로 예비 모델로 넘기고, 마지막인 예비 모델만 재시도한다.
           httpOptions: { retryOptions: { attempts } },
@@ -393,13 +397,18 @@ export async function getVideoRecommendation(
   const race = new Promise<Awaited<ReturnType<typeof open>>>(
     (resolve, reject) => {
       let running = 1;
+      let decided = false;
+      const win = (opened: Awaited<ReturnType<typeof open>>) => {
+        decided = true;
+        resolve(opened);
+      };
       let fallbackStarted = FALLBACK_MODEL === PRIMARY_MODEL;
 
       const startFallback = () => {
         if (fallbackStarted) return;
         fallbackStarted = true;
         running += 1;
-        open(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(resolve, (error) => {
+        open(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(win, (error) => {
           running -= 1;
           if (running === 0) reject(error);
         });
@@ -407,7 +416,9 @@ export async function getVideoRecommendation(
 
       hedge = setTimeout(startFallback, HEDGE_MS);
 
-      open(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(resolve, (error) => {
+      open(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(win, (error) => {
+        // 예비 모델이 이겨서 끊긴 것은 실패가 아니다.
+        if (decided) return;
         running -= 1;
 
         // 키 오류처럼 다시 해도 안 될 실패는 예비 모델을 기다리지 않는다.
@@ -468,7 +479,13 @@ export async function getVideoRecommendation(
   try {
     text = await consume(winner);
   } catch (error) {
-    if (!isRetryable(error)) throw error;
+    // 서버가 바쁘다고 끊은 경우(429·5xx)만 다시 받는다. 시간 초과까지 다시 받으면 대기가 두 배가 된다.
+    if (
+      typeof (error as { status?: unknown })?.status !== "number" ||
+      !isRetryable(error)
+    ) {
+      throw error;
+    }
 
     // 답이 오던 도중에 끊겼다(혼잡 시 503). 예비 모델로 처음부터 한 번 더 받는다.
     const { status, name } = error as { status?: unknown; name?: unknown };
