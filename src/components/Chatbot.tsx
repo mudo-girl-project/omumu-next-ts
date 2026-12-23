@@ -102,6 +102,7 @@ export default function Chatbot() {
       );
 
       if (history?.length) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
         setMessages(history);
         // 돌아온 사용자는 마지막 대화부터 보게 한다.
         instantScroll.current = true;
