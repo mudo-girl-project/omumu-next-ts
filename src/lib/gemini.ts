@@ -405,7 +405,8 @@ export async function getVideoRecommendation(
       let fallbackStarted = FALLBACK_MODEL === PRIMARY_MODEL;
 
       const startFallback = () => {
-        if (fallbackStarted) return;
+        // 사용자가 떠났으면 예비 모델을 새로 부르지 않는다.
+        if (fallbackStarted || signal?.aborted) return;
         fallbackStarted = true;
         running += 1;
         open(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(win, (error) => {
