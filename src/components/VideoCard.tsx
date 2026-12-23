@@ -42,7 +42,8 @@ export default function VideoCard({ card, index }: VideoCardProps) {
             {video.title}
           </span>
           <span className="text-ink-light mt-1 block truncate text-xs">
-            YouTube · {video.channel}
+            {/* 유튜브에서 채널 이름을 받지 못한 영상은 "YouTube"만 적는다. */}
+            {video.channel ? `YouTube · ${video.channel}` : "YouTube"}
           </span>
         </span>
         <span className="sr-only"> (새 창에서 열림)</span>

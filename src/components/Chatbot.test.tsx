@@ -132,4 +132,14 @@ describe("Chatbot", () => {
       "답변을 읽지 못했어요."
     );
   });
+
+  it("keeps the status code so a rate-limit notice can be shown as written", async () => {
+    const limited: typeof fetch = async () =>
+      Response.json({ error: "질문이 너무 잦아요." }, { status: 429 });
+
+    await expect(requestChatReply("추천", [], limited)).rejects.toMatchObject({
+      message: "질문이 너무 잦아요.",
+      cause: 429,
+    });
+  });
 });

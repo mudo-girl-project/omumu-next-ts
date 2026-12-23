@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import {
+  CATALOG,
+  episodes,
+  findByQuery,
+  findRelated,
+  getEpisode,
+} from "./episodes";
+
+describe("episode data", () => {
+  it("holds 563 numbered episodes with safe video ids", () => {
+    expect(episodes).toHaveLength(563);
+
+    const ids = episodes.flatMap((episode) => episode.videoIds);
+
+    episodes.forEach((episode, index) => {
+      expect(episode.no).toBe(index + 1);
+      expect(episode.title.trim()).not.toBe("");
+      expect(episode.airDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(episode.synopsis.trim()).not.toBe("");
+    });
+    // ID 는 유튜브 주소와 썸네일 주소에 그대로 들어간다.
+    expect(ids.every((id) => /^[\w-]{11}$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("getEpisode", () => {
+  it.each([0, 564, 1.5, "1", null, undefined])("rejects %j", (no) => {
+    expect(getEpisode(no)).toBeNull();
+  });
+
+  it("finds an episode by its number", () => {
+    expect(getEpisode(250)?.title).toBe("무한상사 야유회");
+  });
+});
+
+describe("CATALOG", () => {
+  it("has one line per episode and marks the ones without a video", () => {
+    const lines = CATALOG.split("\n");
+    const without = episodes.filter((episode) => !episode.videoIds.length);
+
+    expect(lines).toHaveLength(563);
+    expect(lines[249]).toBe("250|무한상사 야유회|2011");
+    expect(lines.filter((line) => line.endsWith("|영상없음"))).toHaveLength(
+      without.length
+    );
+  });
+});
+
+describe("findRelated", () => {
+  it("finds episodes by a word in the title even with a particle attached", () => {
+    expect(
+      findRelated("텔레파시가 나오는 편")
+        .slice(0, 2)
+        .map((episode) => episode.title)
+    ).toEqual(["텔레파시(1)", "텔레파시(2)"]);
+  });
+
+  it("returns nothing for a question with no distinguishing word", () => {
+    expect(findRelated("무한도전 추천해줘")).toEqual([]);
+    expect(findRelated("ㅋㅋ")).toEqual([]);
+  });
+
+  it("caps the number of episodes", () => {
+    expect(findRelated("가요제", 5)).toHaveLength(5);
+  });
+});
+
+describe("findByQuery", () => {
+  it.each([
+    ["무한도전 무한상사 야유회", 250],
+    ["무한도전 돈가방을 갖고 튀어라", 110],
+    ["무한도전 자유로 가요제 (2013)", 349],
+    ["무한도전 여드름 브레이크", 158],
+  ])("matches the old search query %j to episode %i", (query, no) => {
+    expect(findByQuery(query)?.no).toBe(no);
+  });
+
+  it.each(["무한도전", "무한도전 없는 특집 이름", "ab"])(
+    "returns null for %j instead of guessing",
+    (query) => {
+      expect(findByQuery(query)).toBeNull();
+    }
+  );
+
+  it("only returns episodes that have a video", () => {
+    expect(findByQuery("무한도전 텔레파시")?.videoIds.length).toBeGreaterThan(
+      0
+    );
+  });
+});

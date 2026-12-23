@@ -45,7 +45,9 @@ export async function requestChatReply(
         "error" in data &&
         typeof data.error === "string"
         ? data.error
-        : "답변을 불러오지 못했어요."
+        : "답변을 불러오지 못했어요.",
+      // 호출 제한(429)은 안내 문구를 그대로 보여 줘야 해서 상태 코드를 남긴다.
+      { cause: response.status }
     );
   }
 
@@ -119,6 +121,8 @@ export default function Chatbot() {
   const [messages, setMessages] = useState<ChatHistoryMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
+  // 실패 이유를 따로 알려야 할 때만 채운다 (질문이 너무 잦을 때).
+  const [failNote, setFailNote] = useState<string | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
   // 스크린리더용 안내. 이번에 받은 답만 알린다: 저장된 대화를 불러올 때는 비워 둔다.
   const [status, setStatus] = useState("");
@@ -224,8 +228,11 @@ export default function Chatbot() {
           },
         ])
       );
-    } catch {
+    } catch (error) {
       setFailedMessage(message);
+      setFailNote(
+        error instanceof Error && error.cause === 429 ? error.message : null
+      );
       setStatus("");
     } finally {
       setIsLoading(false);
@@ -315,7 +322,7 @@ export default function Chatbot() {
                     role="alert"
                     className="bg-paper-light text-ink flex items-center gap-3 self-start rounded-xl py-2 pr-2 pl-4 text-base"
                   >
-                    <p>추천을 불러오지 못했어요</p>
+                    <p>{failNote ?? "추천을 불러오지 못했어요"}</p>
                     <button
                       type="button"
                       // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.

@@ -7,16 +7,38 @@ vi.mock("@google/genai", () => ({
     models = { generateContent };
   },
   ThinkingLevel: { LOW: "LOW" },
-  Type: { OBJECT: "OBJECT", ARRAY: "ARRAY", STRING: "STRING" },
+  Type: {
+    OBJECT: "OBJECT",
+    ARRAY: "ARRAY",
+    STRING: "STRING",
+    INTEGER: "INTEGER",
+  },
 }));
 
 import {
+  buildInstruction,
   formatRecommendation,
   getVideoRecommendation,
   parseRecommendationReply,
+  resolveRecommendations,
   SEARCH_LABEL,
   searchUrl,
 } from "./gemini";
+import { getEpisode } from "./episodes";
+
+// 250회 "무한상사 야유회": 회차 데이터에 실제로 있는 번호를 쓴다.
+const picked = getEpisode(250)!;
+// 모델이 내는 모양: 제목 대신 회차 번호
+const modelReply = {
+  reply: "이건 어때요? 😆",
+  recommendations: [
+    {
+      episode: 250,
+      members: ["유재석", "박명수"],
+      reason: "콩트라 가볍게 보기 좋아요.",
+    },
+  ],
+};
 
 const reply = {
   reply: "이건 어때요? 😆",
@@ -32,7 +54,9 @@ const reply = {
 
 describe("parseRecommendationReply", () => {
   it("accepts the expected shape", () => {
-    expect(parseRecommendationReply(JSON.stringify(reply))).toEqual(reply);
+    expect(parseRecommendationReply(JSON.stringify(modelReply))).toEqual(
+      modelReply
+    );
   });
 
   it.each([
@@ -41,19 +65,79 @@ describe("parseRecommendationReply", () => {
     ["missing reply", '{"recommendations":[]}'],
     ["non-array recommendations", '{"reply":"a","recommendations":"b"}'],
     [
-      "item without searchQuery",
+      "item without an episode number",
       '{"reply":"a","recommendations":[{"title":"t","members":[],"reason":"r"}]}',
     ],
     [
+      "episode given as text",
+      '{"reply":"a","recommendations":[{"episode":"250","members":[],"reason":"r"}]}',
+    ],
+    [
       "non-string member",
-      '{"reply":"a","recommendations":[{"title":"t","members":[1],"reason":"r","searchQuery":"q"}]}',
+      '{"reply":"a","recommendations":[{"episode":250,"members":[1],"reason":"r"}]}',
     ],
   ])("rejects %s", (_name, text) => {
     expect(parseRecommendationReply(text)).toBeNull();
   });
 });
 
+describe("resolveRecommendations", () => {
+  it("fills title, air date and videos from the episode list", () => {
+    const [item] = resolveRecommendations(modelReply.recommendations);
+
+    expect(item.title).toBe("무한상사 야유회");
+    expect(item.searchQuery).toBe("무한도전 무한상사 야유회");
+    expect(item.episode).toBe(picked);
+    expect(item.reason).toBe("콩트라 가볍게 보기 좋아요.");
+  });
+
+  it("drops numbers that are not in the list and repeats of one episode", () => {
+    const pick = (episode: number) => ({ episode, members: [], reason: "r" });
+
+    expect(
+      resolveRecommendations([
+        pick(0),
+        pick(564),
+        pick(1.5),
+        pick(250),
+        pick(250),
+      ]).map((item) => item.episode?.no)
+    ).toEqual([250]);
+  });
+
+  it("searches by the first special's name without the part number", () => {
+    // 301회: "신 해님달님(2)/300회 특집 쉼표(2)/박명수의 어떤가요(1)"
+    expect(
+      resolveRecommendations([{ episode: 301, members: [], reason: "r" }])[0]
+        .searchQuery
+    ).toBe("무한도전 신 해님달님");
+  });
+});
+
+describe("buildInstruction", () => {
+  it("lists every episode and adds synopses only for episodes the question hits", () => {
+    const instruction = buildInstruction("무한상사 야유회 어땠어?");
+
+    expect(instruction).toContain("\n1|");
+    expect(instruction).toContain("\n563|");
+    expect(instruction).toContain(`250|${picked.airDate}|${picked.synopsis}`);
+    expect(buildInstruction("ㅎㅎ")).not.toContain("## 관련 회차 줄거리");
+  });
+});
+
 describe("formatRecommendation", () => {
+  it("writes the episode number and air date from the data, not the model", () => {
+    const markdown = formatRecommendation({
+      reply: modelReply.reply,
+      recommendations: resolveRecommendations(modelReply.recommendations),
+    });
+
+    expect(markdown.split("\n\n").slice(1, 3)).toEqual([
+      "### 1. 무한상사 야유회",
+      `250회 · ${picked.airDate.replaceAll("-", ".")} 방송`,
+    ]);
+  });
+
   it("builds the YouTube search link from the query instead of trusting a model URL", () => {
     const markdown = formatRecommendation(reply);
 
@@ -160,16 +244,27 @@ describe("getVideoRecommendation", () => {
   });
 
   it("sends prior turns with Gemini roles and returns formatted markdown", async () => {
-    generateContent.mockResolvedValueOnce({ text: JSON.stringify(reply) });
+    generateContent.mockResolvedValueOnce({
+      text: JSON.stringify(modelReply),
+    });
 
     const result = await getVideoRecommendation("다른 거", [
       { isUser: true, content: "웃긴 거" },
       { isUser: false, content: "무한상사" },
     ]);
 
-    expect(result.response).toBe(formatRecommendation(reply));
-    expect(result.reply).toBe(reply.reply);
-    expect(result.recommendations).toHaveLength(reply.recommendations.length);
+    expect(result.response).toBe(
+      formatRecommendation({
+        reply: modelReply.reply,
+        recommendations: resolveRecommendations(modelReply.recommendations),
+      })
+    );
+    expect(result.reply).toBe(modelReply.reply);
+    expect(result.recommendations[0].episode).toBe(picked);
+    // 회차 목록은 요청마다 지침에 붙어 간다.
+    expect(generateContent.mock.calls[0][0].config.systemInstruction).toContain(
+      "250|무한상사 야유회|"
+    );
     expect(generateContent.mock.calls[0][0].model).toBe("gemini-helium");
     expect(generateContent.mock.calls[0][0].contents).toEqual([
       { role: "user", parts: [{ text: "웃긴 거" }] },
@@ -183,7 +278,7 @@ describe("getVideoRecommendation", () => {
     async (status) => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error("busy"), { status }))
-        .mockResolvedValueOnce({ text: JSON.stringify(reply) });
+        .mockResolvedValueOnce({ text: JSON.stringify(modelReply) });
 
       expect((await getVideoRecommendation("추천")).response).toContain(
         "무한상사 야유회"
@@ -199,7 +294,7 @@ describe("getVideoRecommendation", () => {
       .mockRejectedValueOnce(
         Object.assign(new Error("aborted"), { name: "AbortError" })
       )
-      .mockResolvedValueOnce({ text: JSON.stringify(reply) });
+      .mockResolvedValueOnce({ text: JSON.stringify(modelReply) });
 
     expect((await getVideoRecommendation("추천")).response).toContain(
       "무한상사 야유회"
@@ -220,7 +315,8 @@ describe("getVideoRecommendation", () => {
     generateContent.mockResolvedValueOnce({
       text: JSON.stringify({
         reply: " ",
-        recommendations: [{ ...reply.recommendations[0], searchQuery: "" }],
+        // 목록에 없는 번호라 버려진다.
+        recommendations: [{ ...modelReply.recommendations[0], episode: 9999 }],
       }),
     });
 

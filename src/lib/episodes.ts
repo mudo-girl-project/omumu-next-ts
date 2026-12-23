@@ -1,0 +1,137 @@
+// 서버 전용: 241KB 데이터라 클라이언트 컴포넌트에서 불러오지 않는다.
+import data from "@/data/episodes.json";
+
+export interface Episode {
+  no: number;
+  title: string;
+  airDate: string;
+  duration: string;
+  synopsis: string;
+  /** 앞에 있을수록 본편에 가까운 영상이다 (src/data/README.md). */
+  videoIds: string[];
+}
+
+export const episodes: Episode[] = data;
+
+export function getEpisode(no: unknown): Episode | null {
+  return (
+    (typeof no === "number" && Number.isInteger(no) && episodes[no - 1]) || null
+  );
+}
+
+/** 모델에게 주는 전체 목록. 줄거리를 빼서 요청마다 보내도 될 만큼 작다. */
+export const CATALOG = episodes
+  .map(
+    (episode) =>
+      `${episode.no}|${episode.title}|${episode.airDate.slice(0, 4)}${
+        episode.videoIds.length ? "" : "|영상없음"
+      }`
+  )
+  .join("\n");
+
+// 거의 모든 질문에 들어 있어 회차를 가려내지 못하는 말
+const STOPWORDS = new Set([
+  "무한도전",
+  "무도",
+  "추천",
+  "추천해줘",
+  "추천해",
+  "에피소드",
+  "영상",
+  "특집",
+  "아무거나",
+  "알려줘",
+  "보기",
+  "좋은",
+  "나오는",
+  "먹으면서",
+]);
+
+/**
+ * 질문에 나온 말이 제목·줄거리에 있는 회차를 찾는다. 모델에게 줄거리를 골라 주는 용도다.
+ * shortcut: 글자 일치만 본다("웃긴 편" 같은 분위기 질문은 못 찾는다), 정확도가 문제면 임베딩 검색으로 바꾼다.
+ */
+export function findRelated(text: string, limit = 20): Episode[] {
+  const words = (text.match(/[가-힣a-zA-Z0-9]{2,}/g) ?? []).filter(
+    (word) => !STOPWORDS.has(word)
+  );
+
+  if (!words.length) return [];
+
+  return episodes
+    .map((episode) => {
+      const title = episode.title.replace(/\s/g, "");
+      const body = episode.synopsis.replace(/\s/g, "");
+      let score = 0;
+
+      for (const word of words) {
+        // "박명수가"처럼 조사가 붙은 말은 뒤에서 두 글자까지 떼어 본다.
+        for (let cut = 0; cut <= 2 && word.length - cut >= 2; cut++) {
+          const stem = word.slice(0, word.length - cut);
+
+          if (title.includes(stem)) {
+            score += stem.length * 2;
+            break;
+          }
+
+          if (body.includes(stem)) {
+            score += stem.length;
+            break;
+          }
+        }
+      }
+
+      return { episode, score };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ episode }) => episode);
+}
+
+const squash = (value: string) =>
+  value
+    .replace(/무한도전/g, "")
+    // "(1)", "(2011)" 같은 편 번호·연도
+    .replace(/\(\d+\)/g, "")
+    .replace(/[^가-힣a-zA-Z0-9]/g, "");
+
+// 회차 제목을 특집 단위로 나눠 둔다: "신 해님달님(2)/300회 특집 쉼표(2)" → ["신해님달님", "300회특집쉼표"]
+const TITLE_PARTS = episodes.map((episode) =>
+  episode.title
+    .split("/")
+    .map(squash)
+    .filter((part) => part.length >= 3)
+);
+
+/**
+ * 예전 답변의 검색어("무한도전 무한상사 야유회")에 해당하는 회차를 찾는다. 영상이 있는 회차만 본다.
+ * 특집 이름이 통째로 검색어에 들어 있거나, 검색어가 통째로 특집 이름에 들어 있을 때만 맞는 것으로 친다.
+ */
+export function findByQuery(query: string): Episode | null {
+  const wanted = squash(query);
+  let best: Episode | null = null;
+  let bestLength = 0;
+
+  if (wanted.length < 3) return null;
+
+  episodes.forEach((episode, index) => {
+    if (!episode.videoIds.length) return;
+
+    for (const part of TITLE_PARTS[index]) {
+      const length = wanted.includes(part)
+        ? part.length
+        : part.includes(wanted)
+          ? wanted.length
+          : 0;
+
+      // 길이가 같으면 먼저 방송된 회차(여러 편 중 1편)를 둔다.
+      if (length > bestLength) {
+        best = episode;
+        bestLength = length;
+      }
+    }
+  });
+
+  return best;
+}

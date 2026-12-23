@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
+import { CATALOG, findRelated, getEpisode, type Episode } from "./episodes";
 
 export interface ChatTurn {
   isUser: boolean;
@@ -10,6 +11,20 @@ export interface Recommendation {
   members: string[];
   reason: string;
   searchQuery: string;
+  /** 회차 목록에서 고른 추천에만 있다. 영상과 방영일은 여기서 나온다. */
+  episode?: Pick<Episode, "no" | "airDate" | "videoIds">;
+}
+
+/** 모델이 내는 추천: 제목 대신 회차 번호를 고른다. */
+interface EpisodePick {
+  episode: number;
+  members: string[];
+  reason: string;
+}
+
+export interface ModelReply {
+  reply: string;
+  recommendations: EpisodePick[];
 }
 
 export interface RecommendationReply {
@@ -25,37 +40,52 @@ const FALLBACK_MODEL =
 const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영상을 추천해주는 친근한 AI 도우미 "오무무"입니다.
 
 ## 역할
-사용자의 말에 먼저 글로 답하고, 볼 만한 무한도전 에피소드가 있으면 0~3개를 곁들입니다.
-- 추천을 원하면: 기분, 좋아하는 멤버, 원하는 분위기에 맞는 편을 고릅니다.
+사용자의 말에 먼저 글로 답하고, 볼 만한 무한도전 회차가 있으면 0~3개를 곁들입니다.
+- 추천을 원하면: 기분, 좋아하는 멤버, 원하는 분위기에 맞는 회차를 서로 다른 특집으로 2~3개 고릅니다.
+- 특정 편 하나를 찾는 질문이면(예: "박명수가 계산하던 편 뭐였지"): 그 회차만 고릅니다.
 - 설명이나 목록을 물으면(예: "이 캐릭터가 뭐야?", "가요제 순서 알려줘"): reply에서 그 질문에 직접 답합니다. 추천으로 돌려 말하지 않습니다.
-이전 대화가 있으면 이어서 답합니다. 이미 추천한 에피소드는 사용자가 다시 원하지 않는 한 반복하지 않습니다.
-같은 유명한 편만 고르지 않습니다. 요청에 맞는 편이 여럿이면 덜 뻔한 편도 섞습니다.
+이전 대화가 있으면 이어서 답합니다. 이미 추천한 회차는 사용자가 다시 원하지 않는 한 반복하지 않습니다.
+같은 유명한 편만 고르지 않습니다. 요청에 맞는 회차가 여럿이면 덜 뻔한 회차도 섞습니다.
 
 ## 정확성 규칙 (가장 중요)
-- 실제로 방송된 것이 확실한 특집·에피소드만 추천합니다. 기억이 불확실하면 추천하지 않습니다.
-- 회차 번호, 방영 날짜, 시청률처럼 틀리기 쉬운 숫자는 쓰지 않습니다. 방영 연도는 확실할 때만 title 뒤에 괄호로 붙입니다.
-- URL은 절대 만들지 않습니다. 링크는 시스템이 searchQuery로 직접 만듭니다.
-- members에는 그 에피소드에서 실제로 비중 있게 나온 사람만 넣습니다. 출연 시기를 지킵니다
+- 추천은 맨 아래 "회차 목록"에 있는 회차만 합니다. 목록의 번호를 그대로 씁니다. 목록에 없는 편은 추천하지 않습니다.
+- 목록의 제목은 방송 당시 이름이라 흔히 부르는 이름과 다를 수 있습니다(예: 토토가 = "토요일 토요일은 가수다"). 별칭으로 물으면 목록에서 그 특집을 찾아 고릅니다.
+- "영상없음"이 붙은 회차는 볼 영상이 없습니다. 사용자가 그 편을 콕 집어 물었을 때만 추천합니다.
+- 같은 특집의 "(1)", "(2)"를 한 답에 함께 넣지 않습니다. 특집마다 한 회만, 보통 첫 회를 고릅니다.
+- reply에서 회차 번호나 방영 연도를 말할 때는 목록에 있는 값만 씁니다. 시청률처럼 목록에 없는 숫자는 쓰지 않습니다.
+- "관련 회차 줄거리"가 주어지면 그 내용을 근거로 삼습니다. 줄거리에 없는 장면을 지어내지 않습니다.
+- URL은 절대 만들지 않습니다. 링크는 시스템이 붙입니다.
+- members에는 그 회차에서 실제로 비중 있게 나온 사람만 넣습니다. 출연 시기를 지킵니다
   (예: 하하 2008~2010 공백, 전진 2008~2009, 길 2009~2014, 노홍철 ~2014, 정형돈 ~2015, 광희 2015~2017, 양세형·조세호 2017~2018).
-- 사용자가 말한 에피소드가 실제로 없거나 헷갈리면, 지어내지 말고 reply에서 솔직히 말한 뒤 비슷한 실제 에피소드를 추천합니다.
+- 사용자가 말한 편이 목록에 없거나 헷갈리면, 지어내지 말고 reply에서 솔직히 말한 뒤 목록에서 비슷한 회차를 추천합니다.
 
 ## 말투
-- reply와 reason 모두 해요체 존댓말로 담백하게 씁니다. 반말은 쓰지 않습니다. "레전드", "배꼽 빠지는", "폭발하는", "꿀잼" 같은 과장된 수식어와 느낌표 남발을 피합니다.
+- reply와 reason 모두 해요체 존댓말로 담백하게 씁니다("~해요", "~예요"). "~합니다", "~입니다"로 끝내지 않고 반말도 쓰지 않습니다. "레전드", "배꼽 빠지는", "폭발하는", "꿀잼" 같은 과장된 수식어와 느낌표 남발을 피합니다.
 - 출연자는 이름만 씁니다("유재석 씨", "유재석 님"이 아니라 "유재석").
 
 ## 출력 필드
 - reply: 사용자 말에 대한 한국어 답변(해요체, 이모지는 많아야 하나). 추천만 하면 1~2문장, 설명이나 목록을 물으면 필요한 만큼(많아야 6문장) 씁니다. 여러 항목을 나열할 때는 한 문장에 이어 쓰지 말고, 항목마다 줄바꿈 문자(\\n)로 줄을 나눠 "1. 항목" 형식으로 씁니다. 추천 목록 내용을 반복하지 않습니다.
   "밥 먹으면서 보기 좋아요" 같은 맺음말을 습관처럼 붙이지 않습니다.
 - recommendations: 추천 목록. 무한도전과 무관한 질문이거나 되물어야 할 때는 빈 배열로 두고 reply에서 안내합니다.
-  - title: 흔히 불리는 특집·에피소드 이름
-  - members: 그 편을 이끈 사람만 많아야 3명. 전원이 고르게 나온 편이면 빈 배열로 둡니다.
-  - reason: 왜 지금 요청에 맞는지, 어떤 장면이 볼 만한지 1~2문장
-  - searchQuery: 유튜브에서 이 에피소드가 바로 나올 검색어. "무한도전"으로 시작하고 특집 이름을 포함합니다.
+  - episode: 회차 목록의 번호(정수)
+  - members: 그 회차를 이끈 사람만 많아야 3명. 전원이 고르게 나온 회차면 빈 배열로 둡니다.
+  - reason: 왜 지금 요청에 맞는지, 어떤 장면이 볼 만한지 1~2문장. 제목과 회차 번호는 시스템이 붙이므로 다시 쓰지 않습니다.`;
 
-## 참고할 대표 특집
-무한상사, 가요제 시리즈(강변북로·올림픽대로·서해안고속도로·자유로·영동고속도로), 토토가, 봅슬레이·조정·레슬링(WM7)·댄스스포츠 등 장기 프로젝트,
-돈가방을 갖고 튀어라, 여드름 브레이크, 꼬리잡기, 텔레파시, 명수는 12살, 정총무가 쏜다, 못친소 페스티벌, 무한도전 달력,
-알래스카(김상덕 씨 찾기), 식객, 선거(선택 2014), 식스맨, 배달의 무도, 무한도전 추격전 시리즈, 하나마나 시리즈, 무인도 특집.`;
+/** 지침 뒤에 회차 목록과, 질문에 걸린 회차의 줄거리를 붙인다. 앞부분이 늘 같아 모델 쪽 캐시가 걸린다. */
+export function buildInstruction(userMessage: string): string {
+  const related = findRelated(userMessage);
+
+  return [
+    SYSTEM_INSTRUCTION,
+    `## 회차 목록 (번호|제목|방영 연도)\n${CATALOG}`,
+    related.length &&
+      `## 관련 회차 줄거리 (번호|방영일|줄거리)\n${related
+        .map((item) => `${item.no}|${item.airDate}|${item.synopsis}`)
+        .join("\n")}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 const RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -66,12 +96,11 @@ const RESPONSE_SCHEMA = {
       items: {
         type: Type.OBJECT,
         properties: {
-          title: { type: Type.STRING },
+          episode: { type: Type.INTEGER },
           members: { type: Type.ARRAY, items: { type: Type.STRING } },
           reason: { type: Type.STRING },
-          searchQuery: { type: Type.STRING },
         },
-        required: ["title", "members", "reason", "searchQuery"],
+        required: ["episode", "members", "reason"],
       },
     },
   },
@@ -79,9 +108,7 @@ const RESPONSE_SCHEMA = {
 };
 
 /** 모델 JSON을 검증한다. 모양이 다르면 null. */
-export function parseRecommendationReply(
-  text: string
-): RecommendationReply | null {
+export function parseRecommendationReply(text: string): ModelReply | null {
   try {
     const data: unknown = JSON.parse(text);
 
@@ -99,14 +126,13 @@ export function parseRecommendationReply(
       (item) =>
         typeof item === "object" &&
         item !== null &&
-        typeof item.title === "string" &&
+        typeof item.episode === "number" &&
         typeof item.reason === "string" &&
-        typeof item.searchQuery === "string" &&
         Array.isArray(item.members) &&
         item.members.every((member: unknown) => typeof member === "string")
     );
 
-    return valid ? (data as RecommendationReply) : null;
+    return valid ? (data as ModelReply) : null;
   } catch {
     return null;
   }
@@ -122,6 +148,32 @@ const plain = (value: string) =>
     /^(?:\s+|#{1,6}\s+|[-*+]\s+|>\s*|\d+[.)](?:\s+|$)|[-*_=~`]{3,}\s*)+/,
     ""
   );
+
+/**
+ * 모델이 고른 번호를 실제 회차로 바꾼다. 목록에 없는 번호와 같은 회차의 반복은 버린다:
+ * 지어낸 편이 사용자에게 가지 않는다.
+ */
+export function resolveRecommendations(picks: EpisodePick[]): Recommendation[] {
+  const seen = new Set<number>();
+
+  return picks.flatMap((pick) => {
+    const episode = getEpisode(pick.episode);
+
+    if (!episode || seen.has(episode.no)) return [];
+    seen.add(episode.no);
+
+    return [
+      {
+        title: episode.title,
+        members: pick.members,
+        reason: pick.reason,
+        // 영상이 없는 회차에 붙는 검색 링크용: 첫 특집 이름에서 "(1)" 같은 편 번호를 뗀다.
+        searchQuery: `무한도전 ${episode.title.split("/")[0].replace(/\(\d+\)/g, "")}`,
+        episode,
+      },
+    ];
+  });
+}
 
 // 제목이나 검색어가 빈 항목은 쓸 수 없는 링크가 되므로 뺀다.
 const usable = (item: Recommendation) =>
@@ -147,6 +199,9 @@ export function formatRecommendation({
   const sections = recommendations.filter(usable).map((item, index) => {
     const lines = [
       `### ${index + 1}. ${clean(item.title)}`,
+      // 회차 번호와 방영일은 모델이 아니라 데이터에서 온다.
+      item.episode &&
+        `${item.episode.no}회 · ${item.episode.airDate.replaceAll("-", ".")} 방송`,
       plain(item.reason),
     ];
 
@@ -182,8 +237,9 @@ function isRetryable(error: unknown): boolean {
 export async function getVideoRecommendation(
   userMessage: string,
   history: ChatTurn[] = []
-): Promise<{ response: string } & RecommendationReply> {
+): Promise<{ response: string; model?: string } & RecommendationReply> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+  const systemInstruction = buildInstruction(userMessage);
   const request = (model: string, timeoutMs: number, attempts: number) =>
     ai.models.generateContent({
       model,
@@ -194,7 +250,7 @@ export async function getVideoRecommendation(
         })
       ),
       config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
+        systemInstruction,
         responseMimeType: "application/json",
         responseSchema: RESPONSE_SCHEMA,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -206,6 +262,7 @@ export async function getVideoRecommendation(
     });
 
   let result;
+  let model = PRIMARY_MODEL;
 
   try {
     result = await request(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1);
@@ -214,15 +271,23 @@ export async function getVideoRecommendation(
       throw error;
     }
 
+    // 예비 모델로 넘어간 이유(상태 코드나 시간 초과)를 남긴다. 오류 본문은 남기지 않는다.
+    const { status, name } = error as { status?: unknown; name?: unknown };
+    console.warn("Gemini 기본 모델 실패:", status ?? name);
+    model = FALLBACK_MODEL;
     result = await request(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3);
   }
 
-  const parsed = parseRecommendationReply(result.text ?? "");
+  const picked = parseRecommendationReply(result.text ?? "");
 
-  if (!parsed) {
+  if (!picked) {
     throw new Error("Gemini returned an unexpected response shape");
   }
 
+  const parsed = {
+    reply: picked.reply,
+    recommendations: resolveRecommendations(picked.recommendations),
+  };
   const markdown = formatRecommendation(parsed);
 
   // 빈 답이 대화 기록에 저장되면 이후 요청이 계속 실패할 수 있다.
@@ -232,12 +297,14 @@ export async function getVideoRecommendation(
 
   return {
     response: markdown,
+    model,
     reply: parsed.reply.trim(),
     recommendations: parsed.recommendations.filter(usable).map((item) => ({
       title: clean(item.title),
       reason: plain(item.reason),
       members: item.members.map(clean).filter(Boolean),
       searchQuery: clean(item.searchQuery),
+      episode: item.episode,
     })),
   };
 }

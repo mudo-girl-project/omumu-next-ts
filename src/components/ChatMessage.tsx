@@ -79,7 +79,7 @@ export default function ChatMessage({
 
     let dwell: ReturnType<typeof setTimeout> | undefined;
 
-    // 화면에 들어와 잠깐 머문 답변만, 한 번만 찾는다. 검색 한 번이 하루 한도의 1%다.
+    // 화면에 들어와 잠깐 머문 답변만, 한 번만 찾는다. 보이지 않는 답변에는 요청을 쓰지 않는다.
     const lookUp = () => {
       observer.disconnect();
       fetch("/api/videos", {
@@ -91,7 +91,7 @@ export default function ChatMessage({
         .then((data: { videos?: (Video | null)[] } | null) => {
           const videos = data?.videos;
 
-          // 하나도 못 찾았으면 저장하지 않는다: 한도 초과 같은 일시적 실패가 굳지 않게 한다.
+          // 하나도 못 찾았으면 저장하지 않는다: 일시적 실패가 굳지 않게 한다.
           if (!Array.isArray(videos) || !videos.some(Boolean)) {
             return;
           }

@@ -8,18 +8,18 @@ vi.mock("@/lib/gemini", () => ({
   WATCH_LABEL: "보기",
 }));
 vi.mock("@/lib/youtube", () => ({
-  findVideos: vi.fn(async (queries: string[]) =>
-    queries.map((query) => ({
-      id: "abcdefghijk",
-      title: `${query} 영상`,
-      channel: "채널",
-      duration: "10분",
-    }))
+  findVideos: vi.fn(async (groups: string[][]) =>
+    groups.map(([id]) =>
+      id ? { id, title: "", channel: "채널", duration: "10분" } : null
+    )
   ),
 }));
+vi.mock("@/lib/rateLimit", () => ({ allowChat: vi.fn(() => true) }));
 
 import { POST } from "./route";
 import { getVideoRecommendation } from "@/lib/gemini";
+import { findVideos } from "@/lib/youtube";
+import { allowChat } from "@/lib/rateLimit";
 
 const originalApiKey = process.env.GEMINI_API_KEY;
 const mockRecommendation = vi.mocked(getVideoRecommendation);
@@ -32,6 +32,11 @@ const recommended = {
       members: ["유재석"],
       reason: "이유",
       searchQuery: "검색어",
+      episode: {
+        no: 1,
+        airDate: "2006-05-06",
+        videoIds: ["abcdefghijk", "bbbbbbbbbbb"],
+      },
     },
   ],
 };
@@ -120,7 +125,9 @@ describe("POST /api/chat", () => {
     const response = await POST(request('{"message": " 추천해줘 "}'));
 
     expect(response.status).toBe(200);
-    // 추천마다 찾은 영상을 붙이고, 글 속 검색 링크도 그 영상으로 바꿔 보낸다.
+    // 회차의 영상 ID 를 그대로 넘긴다: 검색어로 찾지 않는다.
+    expect(findVideos).toHaveBeenCalledWith([["abcdefghijk", "bbbbbbbbbbb"]]);
+    // 추천마다 영상을 붙이고, 글 속 검색 링크도 그 영상으로 바꿔 보낸다.
     expect(await response.json()).toEqual({
       response: "추천 결과 [보기](https://www.youtube.com/watch?v=abcdefghijk)",
       reply: "골랐어요.",
@@ -132,7 +139,8 @@ describe("POST /api/chat", () => {
           searchUrl: "https://www.youtube.com/results?q=검색어",
           video: {
             id: "abcdefghijk",
-            title: "검색어 영상",
+            // 유튜브 제목을 받지 못한 영상에는 회차 제목이 들어간다.
+            title: "특집",
             channel: "채널",
             duration: "10분",
           },
@@ -140,6 +148,30 @@ describe("POST /api/chat", () => {
       ],
     });
     expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", []);
+  });
+
+  it("keeps the search link when the episode has no video", async () => {
+    const { episode, ...item } = recommended.recommendations[0];
+
+    mockRecommendation.mockResolvedValueOnce({
+      ...recommended,
+      recommendations: [{ ...item, episode: { ...episode, videoIds: [] } }],
+    });
+
+    const data = await (await POST(request('{"message": "추천해줘"}'))).json();
+
+    expect(data.response).toBe(recommended.response);
+    expect(data.recommendations[0].video).toBeNull();
+  });
+
+  it("refuses with 429 before calling the model when asked too often", async () => {
+    vi.mocked(allowChat).mockReturnValueOnce(false);
+
+    const response = await POST(request('{"message": "추천해줘"}'));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(mockRecommendation).not.toHaveBeenCalled();
   });
 
   it("maps Gemini failures without exposing provider details", async () => {

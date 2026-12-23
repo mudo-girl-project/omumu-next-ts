@@ -7,6 +7,7 @@ import {
   type ChatTurn,
 } from "@/lib/gemini";
 import { findVideos } from "@/lib/youtube";
+import { allowChat } from "@/lib/rateLimit";
 import type { RecommendationCard } from "@/lib/chatHistory";
 
 const MAX_HISTORY_TURNS = 10;
@@ -51,6 +52,14 @@ function parseHistory(value: unknown): ChatTurn[] | null {
 }
 
 export async function POST(request: NextRequest) {
+  // 모델 호출은 요금과 한도를 쓴다. 본문을 읽기 전에 막는다.
+  if (!allowChat(request.headers)) {
+    return NextResponse.json(
+      { error: "질문이 너무 잦아요. 잠시 뒤에 다시 물어봐 주세요." },
+      { status: 429, headers: { "Retry-After": "60" } }
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -99,21 +108,38 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const startedAt = Date.now();
+
   try {
-    const { response, reply, recommendations } = await getVideoRecommendation(
-      normalizedMessage,
-      history
-    );
+    const { response, reply, recommendations, model } =
+      await getVideoRecommendation(normalizedMessage, history);
     const videos = await findVideos(
-      recommendations.map((item) => item.searchQuery)
+      recommendations.map((item) => item.episode?.videoIds ?? [])
     );
-    const cards: RecommendationCard[] = recommendations.map((item, index) => ({
-      title: item.title,
-      reason: item.reason,
-      members: item.members,
-      searchUrl: searchUrl(item.searchQuery),
-      video: videos[index],
-    }));
+    const cards: RecommendationCard[] = recommendations.map((item, index) => {
+      const video = videos[index];
+
+      return {
+        title: item.title,
+        reason: item.reason,
+        members: item.members,
+        searchUrl: searchUrl(item.searchQuery),
+        // 유튜브에서 제목을 받지 못했으면 회차 제목을 쓴다.
+        video: video && { ...video, title: video.title || item.title },
+      };
+    });
+
+    // 사용 기록: 질문 내용은 남기지 않고 수치만 남긴다.
+    console.info(
+      JSON.stringify({
+        event: "chat",
+        // 예비 모델로 넘어간 비율을 볼 수 있게 답한 모델을 남긴다.
+        model,
+        recommendations: cards.length,
+        videos: cards.filter((card) => card.video).length,
+        ms: Date.now() - startedAt,
+      })
+    );
 
     // 영상을 찾은 추천은 글의 검색 링크도 그 영상으로 바꾼다: 아래 미리보기와 같은 곳을 가리킨다.
     const linked = cards.reduce(
