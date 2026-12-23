@@ -4,7 +4,20 @@ const generateContent = vi.hoisted(() => vi.fn());
 
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class {
-    models = { generateContent };
+    // 실제 SDK 처럼 조각을 차례로 내는 스트림을 돌려준다. 테스트는 generateContent 로 응답을 정한다.
+    models = {
+      generateContentStream: async (args: unknown) => {
+        const result = await generateContent(args);
+
+        return (async function* () {
+          for (const chunk of Array.isArray(result) ? result : [result]) {
+            // 조각 자리에 오류를 두면 답 도중에 끊긴 것을 흉내 낸다.
+            if (chunk instanceof Error) throw chunk;
+            yield chunk;
+          }
+        })();
+      },
+    };
   },
   ThinkingLevel: { LOW: "LOW" },
   Type: {
@@ -16,6 +29,7 @@ vi.mock("@google/genai", () => ({
 }));
 
 import {
+  partialReply,
   buildInstruction,
   formatRecommendation,
   getVideoRecommendation,
@@ -132,6 +146,21 @@ describe("buildInstruction", () => {
     expect(instruction).toContain("\n563|");
     expect(instruction).toContain(`250|${picked.airDate}|${picked.synopsis}`);
     expect(buildInstruction("ㅎㅎ")).not.toContain("## 관련 회차 줄거리");
+  });
+});
+
+describe("partialReply", () => {
+  it.each([
+    ["", ""],
+    ['{"rep', ""],
+    ['{"reply":"안녕', "안녕"],
+    ['{"reply": "줄\\', "줄"],
+    ['{"reply":"줄\\n다음', "줄\n다음"],
+    ['{"reply":"a\\u00', "a"],
+    ['{"reply":"a\\uac00b', "a가b"],
+    ['{"reply":"끝","recommendations":[{"reason":"x"}]}', "끝"],
+  ])("reads %j as %j", (json, reply) => {
+    expect(partialReply(json)).toBe(reply);
   });
 });
 
@@ -393,6 +422,77 @@ describe("getVideoRecommendation", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reports the reply as it grows while the answer is still arriving", async () => {
+    const json = JSON.stringify({
+      reply: '첫 줄이에요.\n"둘째" 줄이에요.',
+      recommendations: [],
+    });
+    const seen: string[] = [];
+
+    // 이스케이프(\n, \") 한가운데를 포함해 아무 데서나 잘린 조각으로 보낸다.
+    generateContent.mockResolvedValueOnce(
+      json.match(/[\s\S]{1,7}/g)!.map((text) => ({ text }))
+    );
+
+    const result = await getVideoRecommendation("설명해줘", [], {
+      onReply: (reply) => seen.push(reply),
+    });
+
+    expect(seen.length).toBeGreaterThan(2);
+    expect(
+      seen.every((reply, i) => i === 0 || reply.startsWith(seen[i - 1]))
+    ).toBe(true);
+    expect(seen.at(-1)).toBe('첫 줄이에요.\n"둘째" 줄이에요.');
+    expect(result.reply).toBe(seen.at(-1));
+  });
+
+  it("starts over on the fallback model when the answer breaks off midway", async () => {
+    const json = JSON.stringify(modelReply);
+    const seen: string[] = [];
+
+    generateContent
+      .mockResolvedValueOnce([
+        { text: json.slice(0, 20) },
+        Object.assign(new Error("busy"), { status: 503 }),
+      ])
+      .mockResolvedValueOnce({ text: json });
+
+    const result = await getVideoRecommendation("추천", [], {
+      onReply: (reply) => seen.push(reply),
+    });
+
+    // 보이던 글을 지운 뒤 새 답을 처음부터 보낸다.
+    expect(seen).toEqual([
+      modelReply.reply.slice(0, 20 - '{"reply":"'.length),
+      "",
+      modelReply.reply,
+    ]);
+    expect(result.model).toBe("gemini-3.5-flash-lite");
+    expect(result.reply).toBe(modelReply.reply);
+  });
+
+  it("gives up when the answer breaks off midway for a reason a retry cannot fix", async () => {
+    generateContent.mockResolvedValueOnce([
+      { text: '{"reply":"안' },
+      Object.assign(new Error("blocked"), { status: 400 }),
+    ]);
+
+    await expect(getVideoRecommendation("추천")).rejects.toThrow("blocked");
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the model which episodes the user marked as seen", async () => {
+    generateContent.mockResolvedValueOnce({
+      text: JSON.stringify(modelReply),
+    });
+
+    await getVideoRecommendation("추천", [], { seen: [110, 250] });
+
+    expect(generateContent.mock.calls[0][0].config.systemInstruction).toContain(
+      "## 사용자가 이미 봤다고 표시한 회차\n110, 250\n"
+    );
   });
 
   it("fails when both models fail", async () => {

@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getVideoRecommendation,
-  searchUrl,
-  SEARCH_LABEL,
-  WATCH_LABEL,
-  type ChatTurn,
-} from "@/lib/gemini";
-import { findVideos } from "@/lib/youtube";
+import { getVideoRecommendation, type ChatTurn } from "@/lib/gemini";
+import { toAnswer } from "@/lib/answer";
+import { parseSeen } from "@/lib/episodes";
 import { allowChat } from "@/lib/rateLimit";
-import type { RecommendationCard } from "@/lib/chatHistory";
 
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_CHARS = 2000;
@@ -108,61 +102,54 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const seen = parseSeen((body as { seen?: unknown }).seen);
   const startedAt = Date.now();
+  const encoder = new TextEncoder();
 
-  try {
-    const { response, reply, recommendations, model } =
-      await getVideoRecommendation(normalizedMessage, history);
-    const videos = await findVideos(
-      recommendations.map((item) => item.episode?.videoIds ?? [])
-    );
-    const cards: RecommendationCard[] = recommendations.map((item, index) => {
-      const video = videos[index];
+  // 답 글이 오는 대로 한 줄에 JSON 하나씩 보낸다: {"reply"} 여러 번, 끝에 {"done"} 또는 {"error"}.
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: unknown) =>
+        controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
 
-      return {
-        title: item.title,
-        reason: item.reason,
-        members: item.members,
-        searchUrl: searchUrl(item.searchQuery),
-        // 유튜브에서 제목을 받지 못했으면 회차 제목을 쓴다.
-        video: video && { ...video, title: video.title || item.title },
-      };
-    });
+      try {
+        const { response, reply, recommendations, model } =
+          await getVideoRecommendation(normalizedMessage, history, {
+            seen,
+            onReply: (text) => send({ reply: text }),
+          });
+        const answer = await toAnswer({ response, reply, recommendations });
 
-    // 사용 기록: 질문 내용은 남기지 않고 수치만 남긴다.
-    console.info(
-      JSON.stringify({
-        event: "chat",
-        // 예비 모델로 넘어간 비율을 볼 수 있게 답한 모델을 남긴다.
-        model,
-        recommendations: cards.length,
-        videos: cards.filter((card) => card.video).length,
-        ms: Date.now() - startedAt,
-      })
-    );
+        // 사용 기록: 질문 내용은 남기지 않고 수치만 남긴다.
+        console.info(
+          JSON.stringify({
+            event: "chat",
+            // 예비 모델로 넘어간 비율을 볼 수 있게 답한 모델을 남긴다.
+            model,
+            recommendations: answer.recommendations.length,
+            videos: answer.recommendations.filter((card) => card.video).length,
+            ms: Date.now() - startedAt,
+          })
+        );
+        send({ done: answer });
+      } catch (error) {
+        console.error("API 오류:", error);
+        // 이미 200 으로 보내기 시작했으므로 실패는 줄로 알린다.
+        send({
+          error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
 
-    // 영상을 찾은 추천은 글의 검색 링크도 그 영상으로 바꾼다: 아래 미리보기와 같은 곳을 가리킨다.
-    const linked = cards.reduce(
-      (text, card) =>
-        card.video
-          ? text.replace(
-              `[${SEARCH_LABEL}](${card.searchUrl})`,
-              `[${WATCH_LABEL}](https://www.youtube.com/watch?v=${card.video.id})`
-            )
-          : text,
-      response
-    );
-
-    return NextResponse.json({
-      response: linked,
-      reply,
-      recommendations: cards,
-    });
-  } catch (error) {
-    console.error("API 오류:", error);
-    return NextResponse.json(
-      { error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요." },
-      { status: 502 }
-    );
-  }
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      // 프록시가 모아서 한꺼번에 보내지 않게 한다.
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

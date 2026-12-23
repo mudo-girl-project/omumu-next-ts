@@ -170,3 +170,24 @@ export function findByQuery(query: string): Episode | null {
   // 여러 편 중 영상이 있는 가장 앞 회차
   return matches.find((episode) => episode.videoIds.length) ?? null;
 }
+
+/** 사용자가 봤다고 표시한 회차 번호 목록. 추천을 돕는 참고 값이라, 틀린 항목은 버리고 최근 200개만 쓴다. */
+export function parseSeen(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+
+  return [...new Set(value.filter((no) => getEpisode(no)) as number[])].slice(
+    -200
+  );
+}
+
+/** 영상이 있는 회차 중 하나를 고른다. 본 회차는 피하고, 다 봤으면 전체에서 고른다. */
+export function pickRandom(
+  seen: Set<number> = new Set(),
+  random: () => number = Math.random
+): Episode {
+  const watchable = episodes.filter((episode) => episode.videoIds.length);
+  const fresh = watchable.filter((episode) => !seen.has(episode.no));
+  const pool = fresh.length ? fresh : watchable;
+
+  return pool[Math.floor(random() * pool.length)];
+}

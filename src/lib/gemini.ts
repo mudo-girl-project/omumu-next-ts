@@ -80,7 +80,8 @@ const SYSTEM_INSTRUCTION = `당신은 MBC 예능 "무한도전"(2006~2018) 영�
 /** 지침 뒤에 회차 목록과, 질문에 걸린 회차의 줄거리를 붙인다. 앞부분이 늘 같아 모델 쪽 캐시가 걸린다. */
 export function buildInstruction(
   userMessage: string,
-  history: ChatTurn[] = []
+  history: ChatTurn[] = [],
+  seen: number[] = []
 ): string {
   const related = findRelated(userMessage);
   // 지난 답변에 서버가 적어 둔 "154회 · 2009.05.16 방송" 줄에서 이미 추천한 회차를 꺼낸다.
@@ -112,6 +113,8 @@ export function buildInstruction(
         .join("\n")}`,
     shown.length &&
       `## 이 대화에서 이미 추천한 회차\n${shown.join(", ")}\n사용자가 다시 원하지 않는 한 이 회차는 고르지 않습니다.`,
+    seen.length &&
+      `## 사용자가 이미 봤다고 표시한 회차\n${seen.join(", ")}\n사용자가 그 편을 콕 집어 묻지 않는 한 이 회차는 고르지 않습니다.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -251,11 +254,49 @@ export function formatRecommendation({
   return [reply.trim(), ...sections].filter(Boolean).join("\n\n");
 }
 
-// 기본 모델이 이 시간 안에 답하지 않으면 예비 모델로 넘어간다 (무료 등급에서 혼잡 시 무응답이 잦다)
+// 기본 모델의 첫 조각이 이 시간 안에 오지 않으면 끊는다 (무료 등급에서 혼잡 시 무응답이 잦다).
 const PRIMARY_TIMEOUT_MS = 8_000;
 // 기본 모델이 이만큼 조용하면 예비 모델을 함께 보낸다. 실측에서 기본 모델은 빠르면 3초대, 혼잡하면 8초를 넘겼다.
 const HEDGE_MS = 4_000;
 const FALLBACK_TIMEOUT_MS = 25_000;
+// 답 전체를 받는 데 쓰는 시간의 상한
+const TOTAL_TIMEOUT_MS = 40_000;
+
+/**
+ * 아직 다 오지 않은 모델 JSON 에서 reply 글만 꺼낸다. 답이 오는 대로 화면에 보여 주는 데 쓴다.
+ * reply 가 아직 시작되지 않았으면 빈 글.
+ */
+export function partialReply(json: string): string {
+  const start = /"reply"\s*:\s*"/.exec(json);
+
+  if (!start) return "";
+
+  let raw = "";
+
+  for (let i = start.index + start[0].length; i < json.length; i++) {
+    const char = json[i];
+
+    if (char === '"') break;
+
+    if (char !== "\\") {
+      raw += char;
+      continue;
+    }
+
+    // 이스케이프가 조각 경계에서 잘렸으면 거기까지만 쓴다.
+    const length = json[i + 1] === "u" ? 6 : 2;
+
+    if (i + length > json.length) break;
+    raw += json.slice(i, i + length);
+    i += length - 1;
+  }
+
+  try {
+    return JSON.parse(`"${raw}"`);
+  } catch {
+    return "";
+  }
+}
 
 function isRetryable(error: unknown): boolean {
   const { status, name } = (error ?? {}) as {
@@ -272,68 +313,105 @@ function isRetryable(error: unknown): boolean {
 
 export async function getVideoRecommendation(
   userMessage: string,
-  history: ChatTurn[] = []
+  history: ChatTurn[] = [],
+  {
+    seen,
+    onReply,
+  }: {
+    /** 사용자가 봤다고 표시한 회차 */
+    seen?: number[];
+    /** 답 글(reply)이 길어질 때마다 그때까지의 글 전체로 불린다. */
+    onReply?: (reply: string) => void;
+  } = {}
 ): Promise<{ response: string; model?: string } & RecommendationReply> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
-  const systemInstruction = buildInstruction(userMessage, history);
-  // 먼저 온 답을 쓰고 나면 남은 요청을 끊는다.
-  const settled = new AbortController();
-  const request = (model: string, timeoutMs: number, attempts: number) =>
-    ai.models.generateContent({
-      model,
-      contents: [...history, { isUser: true, content: userMessage }].map(
-        (turn) => ({
-          role: turn.isUser ? "user" : "model",
-          parts: [{ text: turn.content }],
-        })
-      ),
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        temperature: 0.7,
-        abortSignal: AbortSignal.any([
-          AbortSignal.timeout(timeoutMs),
-          settled.signal,
-        ]),
-        // 기본 모델은 SDK 재시도 없이 바로 예비 모델로 넘기고, 마지막인 예비 모델만 재시도한다.
-        httpOptions: { retryOptions: { attempts } },
-      },
-    });
+  const systemInstruction = buildInstruction(userMessage, history, seen);
+  const controllers: AbortController[] = [];
+  const timers: ReturnType<typeof setTimeout>[] = [];
+
+  /** 모델에 요청을 보내고 첫 조각을 받는다. 첫 조각이 firstChunkMs 안에 오지 않으면 끊는다. */
+  const open = async (
+    model: string,
+    firstChunkMs: number,
+    attempts: number
+  ) => {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, firstChunkMs);
+
+    controllers.push(controller);
+    timers.push(timer);
+
+    try {
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents: [...history, { isUser: true, content: userMessage }].map(
+          (turn) => ({
+            role: turn.isUser ? "user" : "model",
+            parts: [{ text: turn.content }],
+          })
+        ),
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+          responseSchema: RESPONSE_SCHEMA,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          temperature: 0.7,
+          abortSignal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(TOTAL_TIMEOUT_MS),
+          ]),
+          // 기본 모델은 SDK 재시도 없이 바로 예비 모델로 넘기고, 마지막인 예비 모델만 재시도한다.
+          httpOptions: { retryOptions: { attempts } },
+        },
+      });
+      const first = await stream.next();
+
+      return {
+        model,
+        controller,
+        stream,
+        text: first.done ? "" : (first.value.text ?? ""),
+      };
+    } catch (error) {
+      // 우리가 끊은 요청은 SDK 가 어떤 오류로 알리든 시간 초과로 다룬다.
+      throw timedOut
+        ? Object.assign(new Error(`${model} first chunk timeout`), {
+            name: "TimeoutError",
+          })
+        : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   let hedge: ReturnType<typeof setTimeout> | undefined;
-  // 기본 모델이 실패하면 바로, 느리면 HEDGE_MS 뒤에 예비 모델도 함께 보내 먼저 온 답을 쓴다.
-  const { result, model } = await new Promise<{
-    result: Awaited<ReturnType<typeof request>>;
-    model: string;
-  }>((resolve, reject) => {
-    let running = 1;
-    let fallbackStarted = FALLBACK_MODEL === PRIMARY_MODEL;
+  // 기본 모델이 실패하면 바로, 느리면 HEDGE_MS 뒤에 예비 모델도 함께 보내 먼저 답하기 시작한 쪽을 쓴다.
+  const race = new Promise<Awaited<ReturnType<typeof open>>>(
+    (resolve, reject) => {
+      let running = 1;
+      let fallbackStarted = FALLBACK_MODEL === PRIMARY_MODEL;
 
-    const startFallback = () => {
-      if (fallbackStarted) return;
-      fallbackStarted = true;
-      running += 1;
-      request(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(
-        (value) => resolve({ result: value, model: FALLBACK_MODEL }),
-        (error) => {
+      const startFallback = () => {
+        if (fallbackStarted) return;
+        fallbackStarted = true;
+        running += 1;
+        open(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3).then(resolve, (error) => {
           running -= 1;
           if (running === 0) reject(error);
-        }
-      );
-    };
+        });
+      };
 
-    hedge = setTimeout(startFallback, HEDGE_MS);
+      hedge = setTimeout(startFallback, HEDGE_MS);
 
-    request(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(
-      (value) => resolve({ result: value, model: PRIMARY_MODEL }),
-      (error) => {
+      open(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(resolve, (error) => {
         running -= 1;
 
         // 키 오류처럼 다시 해도 안 될 실패는 예비 모델을 기다리지 않는다.
         if (!isRetryable(error)) {
-          clearTimeout(hedge);
           reject(error);
           return;
         }
@@ -344,15 +422,65 @@ export async function getVideoRecommendation(
         clearTimeout(hedge);
         startFallback();
         if (running === 0) reject(error);
-      }
-    );
-  }).finally(() => {
-    // 기본 모델이 먼저 답했으면 예비 모델을 보내지 않는다.
+      });
+    }
+  ).finally(() => {
+    // 결과가 정해졌으면 예비 모델을 새로 보내지 않는다.
     clearTimeout(hedge);
-    settled.abort();
+    timers.forEach(clearTimeout);
   });
 
-  const picked = parseRecommendationReply(result.text ?? "");
+  // 먼저 답하기 시작한 쪽만 남기고, 이미 보낸 다른 쪽은 끊는다. 모두 실패했으면 전부 끊는다.
+  const winner = await race.catch((error) => {
+    controllers.forEach((controller) => controller.abort());
+    throw error;
+  });
+
+  controllers
+    .filter((controller) => controller !== winner.controller)
+    .forEach((controller) => controller.abort());
+
+  let sent = "";
+  /** 남은 조각을 받아 JSON 전문을 돌려준다. 받는 동안 답 글이 길어지면 알린다. */
+  const consume = async ({ text, stream }: typeof winner) => {
+    const emit = () => {
+      const reply = partialReply(text);
+
+      if (onReply && reply.length > sent.length) {
+        sent = reply;
+        onReply(reply);
+      }
+    };
+
+    emit();
+
+    for await (const chunk of stream) {
+      text += chunk.text ?? "";
+      emit();
+    }
+
+    return text;
+  };
+
+  let { model } = winner;
+  let text: string;
+
+  try {
+    text = await consume(winner);
+  } catch (error) {
+    if (!isRetryable(error)) throw error;
+
+    // 답이 오던 도중에 끊겼다(혼잡 시 503). 예비 모델로 처음부터 한 번 더 받는다.
+    const { status, name } = error as { status?: unknown; name?: unknown };
+    console.warn("Gemini 답 도중 실패:", status ?? name);
+    // 화면에 보이던 글은 버려진다: 새 답이 올 때까지 다시 기다리는 표시로 돌린다.
+    sent = "";
+    onReply?.("");
+    model = FALLBACK_MODEL;
+    text = await consume(await open(FALLBACK_MODEL, FALLBACK_TIMEOUT_MS, 3));
+  }
+
+  const picked = parseRecommendationReply(text);
 
   if (!picked) {
     throw new Error("Gemini returned an unexpected response shape");

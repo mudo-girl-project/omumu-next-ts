@@ -50,6 +50,9 @@ interface ChatMessageProps {
   recommendations?: RecommendationCard[];
   /** 영상 정보 없이 저장된 예전 답변이 화면에 들어와 영상을 찾았을 때 불린다. */
   onPreviews?: (cards: RecommendationCard[]) => void;
+  /** "봤어요"로 표시한 회차 번호 */
+  seen?: number[];
+  onSeen?: (episode: number, seen: boolean) => void;
 }
 
 /** 답변: 글 말풍선 아래에, 찾은 영상의 링크 미리보기가 붙는다. */
@@ -58,6 +61,8 @@ export default function ChatMessage({
   createdAt,
   recommendations,
   onPreviews,
+  seen = [],
+  onSeen,
 }: ChatMessageProps) {
   const [copyStatus, setCopyStatus] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -207,7 +212,13 @@ export default function ChatMessage({
           className="grid w-full grid-cols-2 gap-3 pt-1 sm:grid-cols-3"
         >
           {previews.map((card, index) => (
-            <VideoCard key={card.video?.id} card={card} index={index} />
+            <VideoCard
+              key={card.video?.id}
+              card={card}
+              index={index}
+              seen={card.episode !== undefined && seen.includes(card.episode)}
+              onSeen={onSeen}
+            />
           ))}
         </ul>
       )}

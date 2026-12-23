@@ -1,5 +1,34 @@
 export const CHAT_HISTORY_KEY = "omumu-chat-history";
 const MAX_CHAT_HISTORY = 100;
+/** "봤어요"로 표시한 회차 번호를 담는 localStorage 키 */
+export const SEEN_KEY = "omumu-seen-episodes";
+const MAX_SEEN = 200;
+
+/** 저장된 본 회차 목록을 읽는다. 모양이 틀리면 빈 목록. */
+export function parseSeenEpisodes(value: string | null): number[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "[]");
+
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((no): no is number => Number.isInteger(no) && no > 0)
+          .slice(-MAX_SEEN)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 표시를 켜면 맨 뒤에 넣고(최근 것이 남는다), 끄면 뺀다. */
+export function toggleSeenEpisode(
+  seen: number[],
+  no: number,
+  on: boolean
+): number[] {
+  const rest = seen.filter((item) => item !== no);
+
+  return (on ? [...rest, no] : rest).slice(-MAX_SEEN);
+}
 
 export interface Video {
   id: string;
@@ -14,6 +43,8 @@ export interface RecommendationCard {
   members: string[];
   searchUrl: string;
   video: Video | null;
+  /** 회차 목록에서 고른 추천의 회차 번호. "봤어요" 표시에 쓴다. */
+  episode?: number;
 }
 
 export interface ChatHistoryMessage {
@@ -46,6 +77,8 @@ export function parseRecommendationCards(
       card.searchUrl.startsWith("https://www.youtube.com/results?") &&
       Array.isArray(card.members) &&
       card.members.every(isString) &&
+      (card.episode === undefined ||
+        (Number.isInteger(card.episode) && card.episode > 0)) &&
       (card.video === null ||
         (typeof card.video === "object" &&
           // 영상 ID 는 iframe 주소에 들어가므로 형식을 확인한다.

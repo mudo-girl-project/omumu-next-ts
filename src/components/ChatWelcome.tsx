@@ -23,12 +23,15 @@ export function buildPrompt(mood: string | null, member: string | null) {
 
 interface ChatWelcomeProps {
   onPrompt: (prompt: string) => void;
+  /** 아무것도 고르지 않고 누르면 모델 없이 바로 한 편을 뽑는다. */
+  onRandom: () => void;
   submitting?: boolean;
 }
 
 /** 입력 없이 분위기와 멤버를 골라 바로 찾는다. */
 export default function ChatWelcome({
   onPrompt,
+  onRandom,
   submitting,
 }: ChatWelcomeProps) {
   const [mood, setMood] = useState<string | null>(null);
@@ -73,11 +76,15 @@ export default function ChatWelcome({
       <button
         type="button"
         // 보내는 중에 또 누르면 같은 질문이 두 번 간다.
-        onClick={() => !submitting && onPrompt(buildPrompt(mood, member))}
+        onClick={() => {
+          if (submitting) return;
+          if (mood || member) onPrompt(buildPrompt(mood, member));
+          else onRandom();
+        }}
         aria-disabled={submitting}
         className="sticker bg-accent text-on-accent mt-1 h-11 self-start rounded-full px-5 text-base font-bold"
       >
-        {mood || member ? "이걸로 추천 받기" : "아무거나 추천 받기"}
+        {mood || member ? "이걸로 추천 받기" : "아무거나 한 편 뽑기"}
       </button>
     </section>
   );

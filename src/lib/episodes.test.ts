@@ -5,6 +5,8 @@ import {
   findByQuery,
   findRelated,
   getEpisode,
+  parseSeen,
+  pickRandom,
 } from "./episodes";
 
 describe("episode data", () => {
@@ -107,5 +109,37 @@ describe("findByQuery", () => {
     expect(findByQuery("무한도전 텔레파시")?.videoIds.length).toBeGreaterThan(
       0
     );
+  });
+});
+
+describe("parseSeen", () => {
+  it("keeps known episode numbers once and drops everything else", () => {
+    expect(parseSeen([250, 250, 0, 564, "1", null, 1.5, 3])).toEqual([250, 3]);
+    expect(parseSeen("250")).toEqual([]);
+    expect(parseSeen(undefined)).toEqual([]);
+  });
+
+  it("keeps only the latest 200", () => {
+    const all = Array.from({ length: 300 }, (_, index) => index + 1);
+
+    expect(parseSeen(all)).toEqual(all.slice(-200));
+  });
+});
+
+describe("pickRandom", () => {
+  const watchable = episodes.filter((episode) => episode.videoIds.length);
+
+  it("picks only episodes that have a video", () => {
+    expect(pickRandom(new Set(), () => 0)).toBe(watchable[0]);
+    expect(pickRandom(new Set(), () => 0.999999)).toBe(watchable.at(-1));
+  });
+
+  it("avoids seen episodes until every one has been seen", () => {
+    const first = watchable[0].no;
+
+    expect(pickRandom(new Set([first]), () => 0)).toBe(watchable[1]);
+    expect(
+      pickRandom(new Set(watchable.map((episode) => episode.no)), () => 0)
+    ).toBe(watchable[0]);
   });
 });

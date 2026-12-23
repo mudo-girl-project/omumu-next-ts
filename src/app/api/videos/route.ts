@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findVideos } from "@/lib/youtube";
 import { findByQuery } from "@/lib/episodes";
 import { allowVideos } from "@/lib/rateLimit";
+import { isOwnJsonRequest } from "@/lib/requestGuard";
 
 // 답변 하나에 추천은 많아야 3개다.
 const MAX_QUERIES = 3;
@@ -12,15 +13,7 @@ const MAX_QUERY_CHARS = 100;
  * 유튜브 검색은 하지 않는다: 회차 목록에 없는 검색어는 영상 없이 null 이다.
  */
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-
-  // 다른 사이트의 페이지가 대신 부르지 못하게 한다.
-  if (
-    (origin &&
-      (!URL.canParse(origin) ||
-        new URL(origin).host !== request.headers.get("host"))) ||
-    !request.headers.get("content-type")?.includes("application/json")
-  ) {
+  if (!isOwnJsonRequest(request)) {
     return NextResponse.json(
       { error: "허용되지 않은 요청이에요." },
       { status: 403 }

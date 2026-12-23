@@ -3,6 +3,8 @@ import {
   parseChatHistory,
   parseRecommendationCards,
   serializeChatHistory,
+  parseSeenEpisodes,
+  toggleSeenEpisode,
 } from "./chatHistory";
 
 describe("parseChatHistory", () => {
@@ -210,5 +212,37 @@ describe("extractSearchLinks", () => {
       "c",
     ]);
     expect(extractSearchLinks("링크 없는 글")).toEqual([]);
+  });
+});
+
+describe("seen episodes", () => {
+  it("reads a stored list and ignores anything malformed", () => {
+    expect(parseSeenEpisodes("[3,250]")).toEqual([3, 250]);
+    expect(parseSeenEpisodes('[3,"x",-1,1.5,null]')).toEqual([3]);
+    expect(parseSeenEpisodes("{")).toEqual([]);
+    expect(parseSeenEpisodes('{"a":1}')).toEqual([]);
+    expect(parseSeenEpisodes(null)).toEqual([]);
+  });
+
+  it("adds a mark once at the end and removes it again", () => {
+    expect(toggleSeenEpisode([1, 2], 1, true)).toEqual([2, 1]);
+    expect(toggleSeenEpisode([1, 2], 3, true)).toEqual([1, 2, 3]);
+    expect(toggleSeenEpisode([1, 2], 1, false)).toEqual([2]);
+  });
+
+  it("keeps a card's episode number only when it is a positive integer", () => {
+    const card = {
+      title: "특집",
+      reason: "",
+      members: [],
+      searchUrl: "https://www.youtube.com/results?search_query=x",
+      video: null,
+    };
+
+    expect(
+      parseRecommendationCards([{ ...card, episode: 250 }])
+    ).not.toBeNull();
+    expect(parseRecommendationCards([{ ...card, episode: "250" }])).toBeNull();
+    expect(parseRecommendationCards([{ ...card, episode: 0 }])).toBeNull();
   });
 });

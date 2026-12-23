@@ -3,10 +3,13 @@
 import { useState, useRef, useEffect } from "react";
 import ChatMessage, { MessageTime } from "./ChatMessage";
 import ChatInput from "./ChatInput";
-import ChatWelcome from "./ChatWelcome";
+import ChatWelcome, { buildPrompt } from "./ChatWelcome";
 import PopularVideos, { type PopularVideo } from "./PopularVideos";
 import {
   CHAT_HISTORY_KEY,
+  SEEN_KEY,
+  parseSeenEpisodes,
+  toggleSeenEpisode,
   limitChatHistory,
   parseChatHistory,
   serializeChatHistory,
@@ -19,24 +22,81 @@ type Reply = Pick<ChatHistoryMessage, "content" | "reply" | "recommendations">;
 // 서버로 보내는 이전 대화 수 (route.ts 의 MAX_HISTORY_TURNS 와 같다)
 const HISTORY_TURNS = 10;
 
+interface RequestOptions {
+  /** 모델 없이 바로 한 편을 뽑는다 ("아무거나"). */
+  random?: boolean;
+  /** "봤어요"로 표시한 회차 번호 */
+  seen?: number[];
+  /** 답 글이 오는 대로, 그때까지의 글 전체로 불린다. */
+  onReply?: (reply: string) => void;
+}
+
+/** 한 줄에 JSON 하나씩 오는 답을 읽는다: {"reply"} 여러 번, 끝에 {"done"} 또는 {"error"}. */
+async function readReplyStream(
+  body: ReadableStream<Uint8Array>,
+  onReply?: (reply: string) => void
+): Promise<unknown> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer: unknown;
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    const lines = (buffer + decoder.decode(value, { stream: !done })).split(
+      "\n"
+    );
+
+    // 마지막 조각은 아직 다 오지 않은 줄일 수 있다.
+    buffer = done ? "" : (lines.pop() ?? "");
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+
+      const data = JSON.parse(line) as {
+        reply?: unknown;
+        done?: unknown;
+        error?: unknown;
+      };
+
+      if (typeof data.error === "string") throw new Error(data.error);
+      if (typeof data.reply === "string") onReply?.(data.reply);
+      if (data.done !== undefined) answer = data.done;
+    }
+
+    if (done) return answer;
+  }
+}
+
 export async function requestChatReply(
   message: string,
   history: ChatHistoryMessage[] = [],
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  { random, seen = [], onReply }: RequestOptions = {}
 ): Promise<Reply> {
-  const response = await fetcher("/api/chat", {
+  const response = await fetcher(random ? "/api/pick" : "/api/chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      message,
-      history: history
-        .slice(-HISTORY_TURNS)
-        .map(({ isUser, content }) => ({ isUser, content })),
-    }),
+    body: JSON.stringify(
+      random
+        ? { seen }
+        : {
+            message,
+            history: history
+              .slice(-HISTORY_TURNS)
+              .map(({ isUser, content }) => ({ isUser, content })),
+            seen,
+          }
+    ),
   });
-  const data: unknown = await response.json();
+  const data: unknown =
+    response.ok &&
+    response.body &&
+    response.headers.get("content-type")?.includes("ndjson")
+      ? await readReplyStream(response.body, onReply)
+      : await response.json();
 
   if (!response.ok) {
     throw new Error(
@@ -100,6 +160,15 @@ export function toTurns(messages: ChatHistoryMessage[]): Turn[] {
   return turns;
 }
 
+/** 답 글이 오는 동안 보여 주는 말풍선. 다 오면 같은 자리에 ChatMessage 가 들어온다. */
+function StreamingReply({ text }: { text: string }) {
+  return (
+    <p className="bg-paper-light text-ink max-w-full self-start rounded-xl px-4 py-3 text-base leading-relaxed break-words whitespace-pre-wrap sm:max-w-[85%]">
+      {text}
+    </p>
+  );
+}
+
 function Skeleton() {
   return (
     <div className="bg-paper-light text-ink-light flex items-center gap-3 self-start rounded-xl px-4 py-3 text-base">
@@ -128,6 +197,11 @@ export default function Chatbot({
   // 실패 이유를 따로 알려야 할 때만 채운다 (질문이 너무 잦을 때).
   const [failNote, setFailNote] = useState<string | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
+  // 오는 중인 답 글. 비어 있으면 아직 첫 글자가 오지 않은 것이다.
+  const [streaming, setStreaming] = useState("");
+  const [seen, setSeen] = useState<number[]>([]);
+  // 다시 시도할 때 같은 방식(바로 뽑기인지)으로 보내려고 기억한다.
+  const lastRandom = useRef(false);
   // 스크린리더용 안내. 이번에 받은 답만 알린다: 저장된 대화를 불러올 때는 비워 둔다.
   const [status, setStatus] = useState("");
   const lastTurnRef = useRef<HTMLElement>(null);
@@ -141,9 +215,11 @@ export default function Chatbot({
         window.localStorage.getItem(CHAT_HISTORY_KEY)
       );
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
+      setSeen(parseSeenEpisodes(window.localStorage.getItem(SEEN_KEY)));
+
       if (history?.length) {
         instantScroll.current = true;
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
         setMessages(history);
       }
     } catch {
@@ -204,16 +280,35 @@ export default function Chatbot({
     }
   }, [historyReady, messages]);
 
+  useEffect(() => {
+    if (!historyReady) {
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+    } catch {
+      // 저장하지 못해도 이번 방문 동안은 표시가 유지된다.
+    }
+  }, [historyReady, seen]);
+
   const requestReply = async (
     message: string,
-    history: ChatHistoryMessage[]
+    history: ChatHistoryMessage[],
+    random = false
   ) => {
+    lastRandom.current = random;
+    setStreaming("");
     setIsLoading(true);
     setFailedMessage(null);
     setStatus("볼 만한 편을 고르고 있어요");
 
     try {
-      const reply = await requestChatReply(message, history);
+      const reply = await requestChatReply(message, history, fetch, {
+        random,
+        seen,
+        onReply: setStreaming,
+      });
       const responseCreatedAt = Date.now();
 
       setStatus(
@@ -243,7 +338,7 @@ export default function Chatbot({
     }
   };
 
-  const handleSend = async (message: string) => {
+  const handleSend = async (message: string, random = false) => {
     const createdAt = Date.now();
 
     setMessages((prev) =>
@@ -252,7 +347,7 @@ export default function Chatbot({
         { id: createdAt.toString(), content: message, isUser: true, createdAt },
       ])
     );
-    await requestReply(message, messages);
+    await requestReply(message, messages, random);
   };
 
   const handleClear = () => {
@@ -282,7 +377,11 @@ export default function Chatbot({
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-8 sm:px-6">
         {turns.length === 0 && (
           <>
-            <ChatWelcome onPrompt={handleSend} submitting={isLoading} />
+            <ChatWelcome
+              onPrompt={handleSend}
+              onRandom={() => handleSend(buildPrompt(null, null), true)}
+              submitting={isLoading}
+            />
             <PopularVideos videos={popular} />
           </>
         )}
@@ -309,6 +408,10 @@ export default function Chatbot({
                     message={answer.content}
                     createdAt={answer.createdAt}
                     recommendations={answer.recommendations}
+                    seen={seen}
+                    onSeen={(episode, on) =>
+                      setSeen((prev) => toggleSeenEpisode(prev, episode, on))
+                    }
                     onPreviews={(cards) =>
                       setMessages((prev) =>
                         prev.map((item) =>
@@ -320,7 +423,11 @@ export default function Chatbot({
                     }
                   />
                 ) : isLast && isLoading ? (
-                  <Skeleton />
+                  streaming ? (
+                    <StreamingReply text={streaming} />
+                  ) : (
+                    <Skeleton />
+                  )
                 ) : isLast && failedMessage ? (
                   <div
                     role="alert"
@@ -331,7 +438,11 @@ export default function Chatbot({
                       type="button"
                       // 마지막 메시지는 답을 받지 못한 질문 자신이라 이전 대화에서 뺀다.
                       onClick={() =>
-                        void requestReply(failedMessage, messages.slice(0, -1))
+                        void requestReply(
+                          failedMessage,
+                          messages.slice(0, -1),
+                          lastRandom.current
+                        )
                       }
                       className="sticker bg-accent text-on-accent h-11 shrink-0 rounded-full px-4 font-bold"
                     >

@@ -41,6 +41,16 @@ const recommended = {
   ],
 };
 
+/** 한 줄에 JSON 하나씩 오는 답을 읽는다. */
+async function lines(response: Response) {
+  expect(response.headers.get("content-type")).toContain("ndjson");
+
+  return (await response.text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+}
+
 function request(body: string) {
   return new NextRequest("http://localhost/api/chat", {
     method: "POST",
@@ -100,7 +110,11 @@ describe("POST /api/chat", () => {
     const response = await POST(request(JSON.stringify({ message })));
 
     expect(response.status).toBe(200);
-    expect(mockRecommendation).toHaveBeenCalledWith(message, []);
+    expect(mockRecommendation).toHaveBeenCalledWith(
+      message,
+      [],
+      expect.anything()
+    );
   });
 
   it("rejects malformed JSON", async () => {
@@ -128,26 +142,35 @@ describe("POST /api/chat", () => {
     // 회차의 영상 ID 를 그대로 넘긴다: 검색어로 찾지 않는다.
     expect(findVideos).toHaveBeenCalledWith([["abcdefghijk", "bbbbbbbbbbb"]]);
     // 추천마다 영상을 붙이고, 글 속 검색 링크도 그 영상으로 바꿔 보낸다.
-    expect(await response.json()).toEqual({
-      response: "추천 결과 [보기](https://www.youtube.com/watch?v=abcdefghijk)",
-      reply: "골랐어요.",
-      recommendations: [
-        {
-          title: "특집",
-          members: ["유재석"],
-          reason: "이유",
-          searchUrl: "https://www.youtube.com/results?q=검색어",
-          video: {
-            id: "abcdefghijk",
-            // 유튜브 제목을 받지 못한 영상에는 회차 제목이 들어간다.
-            title: "특집",
-            channel: "채널",
-            duration: "10분",
-          },
+    expect(await lines(response)).toEqual([
+      {
+        done: {
+          response:
+            "추천 결과 [보기](https://www.youtube.com/watch?v=abcdefghijk)",
+          reply: "골랐어요.",
+          recommendations: [
+            {
+              title: "특집",
+              members: ["유재석"],
+              reason: "이유",
+              searchUrl: "https://www.youtube.com/results?q=검색어",
+              video: {
+                id: "abcdefghijk",
+                // 유튜브 제목을 받지 못한 영상에는 회차 제목이 들어간다.
+                title: "특집",
+                channel: "채널",
+                duration: "10분",
+              },
+              episode: 1,
+            },
+          ],
         },
-      ],
+      },
+    ]);
+    expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", [], {
+      seen: [],
+      onReply: expect.any(Function),
     });
-    expect(mockRecommendation).toHaveBeenCalledWith("추천해줘", []);
   });
 
   it("keeps the search link when the episode has no video", async () => {
@@ -158,10 +181,34 @@ describe("POST /api/chat", () => {
       recommendations: [{ ...item, episode: { ...episode, videoIds: [] } }],
     });
 
-    const data = await (await POST(request('{"message": "추천해줘"}'))).json();
+    const [{ done: data }] = await lines(
+      await POST(request('{"message": "추천해줘"}'))
+    );
 
     expect(data.response).toBe(recommended.response);
     expect(data.recommendations[0].video).toBeNull();
+  });
+
+  it("sends the reply as it grows, then the finished answer", async () => {
+    mockRecommendation.mockImplementationOnce(
+      async (_message, _history, options) => {
+        options?.onReply?.("골랐");
+        options?.onReply?.("골랐어요.");
+        return recommended;
+      }
+    );
+
+    const sent = await lines(
+      await POST(request('{"message": "추천해줘", "seen": [250, 9999, "x"]}'))
+    );
+
+    expect(sent.slice(0, 2)).toEqual([
+      { reply: "골랐" },
+      { reply: "골랐어요." },
+    ]);
+    expect(sent[2].done.reply).toBe("골랐어요.");
+    // 본 회차는 목록에 있는 번호만 모델로 넘긴다.
+    expect(mockRecommendation.mock.calls[0][2]?.seen).toEqual([250]);
   });
 
   it("refuses with 429 before calling the model when asked too often", async () => {
@@ -179,10 +226,11 @@ describe("POST /api/chat", () => {
 
     const response = await POST(request('{"message": "추천해줘"}'));
 
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({
-      error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요.",
-    });
+    // 답을 보내기 시작한 뒤의 실패라 상태 코드는 200이고, 실패는 줄로 알린다.
+    expect(response.status).toBe(200);
+    expect(await lines(response)).toEqual([
+      { error: "추천을 가져오지 못했어요. 잠시 후 다시 시도해주세요." },
+    ]);
   });
 
   it("rejects a non-object JSON body", async () => {
@@ -222,10 +270,14 @@ describe("POST /api/chat", () => {
       )
     );
 
-    expect(mockRecommendation).toHaveBeenCalledWith("다른 거", [
-      { isUser: true, content: "웃긴 거" },
-      { isUser: false, content: "무한상사" },
-    ]);
+    expect(mockRecommendation).toHaveBeenCalledWith(
+      "다른 거",
+      [
+        { isUser: true, content: "웃긴 거" },
+        { isUser: false, content: "무한상사" },
+      ],
+      expect.anything()
+    );
   });
 
   it("keeps only the latest 10 turns and caps each turn's length", async () => {
@@ -261,9 +313,13 @@ describe("POST /api/chat", () => {
       )
     );
 
-    expect(mockRecommendation).toHaveBeenCalledWith("새 질문", [
-      { isUser: true, content: "감동적인 거" },
-      { isUser: false, content: "무한상사" },
-    ]);
+    expect(mockRecommendation).toHaveBeenCalledWith(
+      "새 질문",
+      [
+        { isUser: true, content: "감동적인 거" },
+        { isUser: false, content: "무한상사" },
+      ],
+      expect.anything()
+    );
   });
 });
