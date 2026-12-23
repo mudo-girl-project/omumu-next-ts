@@ -29,10 +29,25 @@ describe("Chatbot", () => {
   it("uses one request function for chat replies", async () => {
     const fetcher: typeof fetch = async (input, init) => {
       expect(input).toBe("/api/chat");
-      expect(init?.body).toBe(JSON.stringify({ message: "웃긴 편" }));
+      expect(init?.body).toBe(
+        JSON.stringify({
+          message: "다른 편",
+          history: [
+            { isUser: true, content: "웃긴 편" },
+            { isUser: false, content: "무한상사" },
+          ],
+        })
+      );
       return Response.json({ response: "무한도전 추천" });
     };
-    const response = await requestChatReply("웃긴 편", fetcher);
+    const response = await requestChatReply(
+      "다른 편",
+      [
+        { id: "1", content: "웃긴 편", isUser: true, createdAt: 1 },
+        { id: "2", content: "무한상사", isUser: false, createdAt: 2 },
+      ],
+      fetcher
+    );
 
     expect(response).toBe("무한도전 추천");
   });
@@ -42,11 +57,11 @@ describe("Chatbot", () => {
       Response.json({ error: "잠시 후 다시 시도해주세요." }, { status: 503 });
     const malformed: typeof fetch = async () => Response.json({ response: 1 });
 
-    await expect(requestChatReply("추천", failed)).rejects.toThrow(
+    await expect(requestChatReply("추천", [], failed)).rejects.toThrow(
       "잠시 후 다시 시도해주세요."
     );
-    await expect(requestChatReply("추천", malformed)).rejects.toThrow(
-      "올바르지 않은 응답입니다."
+    await expect(requestChatReply("추천", [], malformed)).rejects.toThrow(
+      "답변을 읽지 못했어요."
     );
   });
 });
