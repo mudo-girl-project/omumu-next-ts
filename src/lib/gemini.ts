@@ -302,6 +302,7 @@ export async function getVideoRecommendation(
       },
     });
 
+  let hedge: ReturnType<typeof setTimeout> | undefined;
   // 기본 모델이 실패하면 바로, 느리면 HEDGE_MS 뒤에 예비 모델도 함께 보내 먼저 온 답을 쓴다.
   const { result, model } = await new Promise<{
     result: Awaited<ReturnType<typeof request>>;
@@ -322,7 +323,8 @@ export async function getVideoRecommendation(
         }
       );
     };
-    const hedge = setTimeout(startFallback, HEDGE_MS);
+
+    hedge = setTimeout(startFallback, HEDGE_MS);
 
     request(PRIMARY_MODEL, PRIMARY_TIMEOUT_MS, 1).then(
       (value) => resolve({ result: value, model: PRIMARY_MODEL }),
@@ -344,7 +346,11 @@ export async function getVideoRecommendation(
         if (running === 0) reject(error);
       }
     );
-  }).finally(() => settled.abort());
+  }).finally(() => {
+    // 기본 모델이 먼저 답했으면 예비 모델을 보내지 않는다.
+    clearTimeout(hedge);
+    settled.abort();
+  });
 
   const picked = parseRecommendationReply(result.text ?? "");
 

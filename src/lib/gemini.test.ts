@@ -378,6 +378,23 @@ describe("getVideoRecommendation", () => {
     }
   });
 
+  it("does not send the fallback after a quick primary answer", async () => {
+    vi.useFakeTimers();
+
+    try {
+      generateContent.mockResolvedValue({ text: JSON.stringify(modelReply) });
+
+      expect((await getVideoRecommendation("추천")).model).toBe(
+        "gemini-helium"
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fails when both models fail", async () => {
     generateContent
       .mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 503 }))
