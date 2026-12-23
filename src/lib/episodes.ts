@@ -111,31 +111,44 @@ const TITLE_PARTS = episodes.map((episode) =>
     .filter((part) => part.length >= 3)
 );
 
+// 같은 이름이 이만큼 넘게 떨어진 회차에 다시 나오면 서로 다른 특집으로 본다 ("레슬링": 96회와 207회).
+const SAME_RUN = 12;
+
 /**
- * 예전 답변의 검색어("무한도전 무한상사 야유회")에 해당하는 회차를 찾는다. 영상이 있는 회차만 본다.
- * 특집 이름이 통째로 검색어에 들어 있을 때만 맞는 것으로 친다. "가요제", "토토가"처럼 이름의 일부만 있는
- * 검색어는 어느 회차인지 알 수 없어 붙이지 않는다.
+ * 예전 답변의 검색어("무한도전 무한상사 야유회")에 해당하는 회차를 찾는다. 영상이 있는 회차만 돌려준다.
+ * 특집 이름이 통째로 검색어에 들어 있을 때만 맞는 것으로 친다. "가요제", "토토가"처럼 이름의 일부만 있거나
+ * "무한상사", "레슬링"처럼 여러 특집이 같이 쓰는 이름은 어느 회차인지 알 수 없어 붙이지 않는다.
  */
 export function findByQuery(query: string): Episode | null {
   const wanted = squash(query);
-  let best: Episode | null = null;
+  let matches: Episode[] = [];
   let bestLength = 0;
 
   if (wanted.length < 3) return null;
 
   episodes.forEach((episode, index) => {
-    if (!episode.videoIds.length) return;
+    const length = Math.max(
+      0,
+      ...TITLE_PARTS[index]
+        .filter((part) => wanted.includes(part))
+        .map((part) => part.length)
+    );
 
-    for (const part of TITLE_PARTS[index]) {
-      const length = wanted.includes(part) ? part.length : 0;
-
-      // 길이가 같으면 먼저 방송된 회차(여러 편 중 1편)를 둔다.
-      if (length > bestLength) {
-        best = episode;
-        bestLength = length;
-      }
+    if (length > bestLength) {
+      matches = [episode];
+      bestLength = length;
+    } else if (length && length === bestLength) {
+      matches.push(episode);
     }
   });
 
-  return best;
+  if (
+    !matches.length ||
+    matches[matches.length - 1].no - matches[0].no > SAME_RUN
+  ) {
+    return null;
+  }
+
+  // 여러 편 중 영상이 있는 가장 앞 회차
+  return matches.find((episode) => episode.videoIds.length) ?? null;
 }

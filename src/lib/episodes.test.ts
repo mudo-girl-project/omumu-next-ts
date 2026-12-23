@@ -73,6 +73,8 @@ describe("findByQuery", () => {
     ["무한도전 돈가방을 갖고 튀어라", 110],
     ["무한도전 자유로 가요제 (2013)", 349],
     ["무한도전 여드름 브레이크", 158],
+    // 2010년 레슬링 특집(205~215회) 중 영상이 있는 첫 회
+    ["무한도전 레슬링 WM7", 207],
   ])("matches the old search query %j to episode %i", (query, no) => {
     expect(findByQuery(query)?.no).toBe(no);
   });
@@ -85,6 +87,8 @@ describe("findByQuery", () => {
     "무한도전 가요제",
     "무한도전 토토가",
     "무한도전 하나마나",
+    // 여러 특집이 같이 쓰는 이름이다.
+    "무한도전 무한상사",
   ])("returns null for %j instead of guessing", (query) => {
     expect(findByQuery(query)).toBeNull();
   });
