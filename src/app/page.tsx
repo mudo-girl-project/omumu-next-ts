@@ -1,6 +1,7 @@
 import Chatbot from "@/components/Chatbot";
 import Logo from "@/components/Logo";
 import Link from "next/link";
+import { popularVideos } from "@/lib/popular";
 
 export default function Home() {
   return (
@@ -41,7 +42,7 @@ export default function Home() {
         </h1>
       </div>
 
-      <Chatbot />
+      <Chatbot popular={popularVideos} />
 
       <footer className="border-paper-dark text-ink-light border-t px-4 py-3 text-center text-xs">
         <p>AI가 고른 추천이라 틀릴 수 있어요 · Google Gemini · YouTube</p>

@@ -27,7 +27,11 @@ describe("Chatbot", () => {
   });
 
   it("labels the conversation and fills the first screen with popular episodes", () => {
-    const html = renderToStaticMarkup(<Chatbot />);
+    const html = renderToStaticMarkup(
+      <Chatbot
+        popular={[{ id: "Bt5RoYOrkmY", title: "돈가방", tag: "추격전" }]}
+      />
+    );
 
     expect(html).toContain('aria-label="대화 내용"');
     expect(html).toContain('aria-busy="false"');

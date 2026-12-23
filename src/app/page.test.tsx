@@ -17,3 +17,17 @@ describe("Home", () => {
     expect(html).toContain('aria-hidden="true"');
   });
 });
+
+describe("popular videos", () => {
+  it("takes all eight first-screen videos from the episode data", async () => {
+    const { popularVideos } = await import("@/lib/popular");
+    const { episodes } = await import("@/lib/episodes");
+    const known = new Set(episodes.flatMap((episode) => episode.videoIds));
+
+    expect(popularVideos).toHaveLength(8);
+    expect(popularVideos.every((video) => known.has(video.id))).toBe(true);
+    expect(renderToStaticMarkup(<Home />)).toContain(
+      `https://www.youtube.com/watch?v=${popularVideos[0].id}`
+    );
+  });
+});

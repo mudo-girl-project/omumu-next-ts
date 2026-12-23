@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import ChatMessage, { MessageTime } from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import ChatWelcome from "./ChatWelcome";
-import PopularVideos from "./PopularVideos";
+import PopularVideos, { type PopularVideo } from "./PopularVideos";
 import {
   CHAT_HISTORY_KEY,
   limitChatHistory,
@@ -117,7 +117,11 @@ function Skeleton() {
   );
 }
 
-export default function Chatbot() {
+export default function Chatbot({
+  popular = [],
+}: {
+  popular?: PopularVideo[];
+}) {
   const [messages, setMessages] = useState<ChatHistoryMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
@@ -279,7 +283,7 @@ export default function Chatbot() {
         {turns.length === 0 && (
           <>
             <ChatWelcome onPrompt={handleSend} submitting={isLoading} />
-            <PopularVideos />
+            <PopularVideos videos={popular} />
           </>
         )}
 

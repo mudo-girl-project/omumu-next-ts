@@ -91,7 +91,7 @@ omumu-next-ts/
 │   │   ├── ChatInput.tsx        # 입력창
 │   │   ├── ChatMessage.tsx      # 답변 (영상 카드 또는 글)
 │   │   ├── VideoCard.tsx        # 추천 영상 카드 (썸네일, 유튜브 링크)
-│   │   ├── PopularVideos.tsx    # 많이 찾는 편 (고정 목록)
+│   │   ├── PopularVideos.tsx    # 많이 찾는 편 (영상은 회차 데이터에서)
 │   │   └── Logo.tsx             # 로고 (SVG)
 │   └── lib/
 │       ├── gemini.ts            # 프롬프트, 모델 호출, 답변 형식

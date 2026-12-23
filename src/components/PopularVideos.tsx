@@ -1,18 +1,16 @@
 import type { CSSProperties } from "react";
 
-// shortcut: 영상 ID 를 손으로 적어 둔 목록이라 영상이 내려가면 썸네일이 깨진다, 깨지면 ID 를 바꾸거나 서버에서 찾도록 옮긴다.
-const videos = [
-  { id: "Bt5RoYOrkmY", title: "돈가방을 갖고 튀어라", tag: "추격전" },
-  { id: "9WCxQtu8IA8", title: "무한상사", tag: "콩트" },
-  { id: "FP2-1DjWbLs", title: "여드름 브레이크", tag: "추격전" },
-  { id: "HO0AyUK-ASM", title: "명수는 12살", tag: "콩트" },
-  { id: "HbfQ6CsFfHQ", title: "자유로 가요제", tag: "가요제" },
-  { id: "UzH_L0wX5FE", title: "정총무가 쏜다", tag: "먹방" },
-  { id: "o5kiHaK7sPw", title: "토토가", tag: "가요제" },
-  { id: "HRLTGcKCG0Y", title: "텔레파시 특집", tag: "감동" },
-];
+export interface PopularVideo {
+  /** 유튜브 영상 ID */
+  id: string;
+  title: string;
+  tag: string;
+}
 
-export default function PopularVideos() {
+/** 첫 화면의 썸네일 목록. 영상은 서버가 회차 데이터에서 골라 넘긴다 (src/lib/popular.ts). */
+export default function PopularVideos({ videos }: { videos: PopularVideo[] }) {
+  if (!videos.length) return null;
+
   return (
     <section aria-labelledby="popular-title" className="mt-12">
       <h2
